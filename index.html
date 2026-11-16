@@ -2096,8 +2096,12 @@ async function loadAllData(){
                    {key:'creditos',tab:'PANEL DE CONTROL CREDITOS'},
                    {key:'linea 314',tab:'PANEL DE CONTROL',sheetId:'1kIO9TlRatBTWP5K1sM5KeguFXNB5qzSu80W41mQkbZw'}];
       var _panRes=await Promise.all(PANELES.map(function(p){
-        var pr=p.sheetId?fetchSheetRangeById(p.sheetId,p.tab,'B1:H34')
-                        :fetchSheetRange(p.tab,'B1:H16');
+        // Rango amplio a proposito: el cliente agrega filas arriba de la tabla y con
+        // B1:H16 noviembre y diciembre quedaron afuera (CREDITOS nov salia en $0).
+        // Los meses se ubican por rotulo y gana el primer bloque (2026), asi que
+        // traer de mas no mezcla el bloque 2027.
+        var pr=p.sheetId?fetchSheetRangeById(p.sheetId,p.tab,'B1:H60')
+                        :fetchSheetRange(p.tab,'B1:H60');
         return pr.catch(function(){return null;});
       }));
       var _panel={};

@@ -5248,6 +5248,14 @@ function renderModuleKPIs(){
     colHtml+='<div class="vc-pesos" style="font-family:\'IBM Plex Mono\',monospace;font-size:13px;font-weight:600;color:var(--blue);line-height:1.4">'+fmtPesos(c.pesos||0)+'</div>';
     colHtml+='<div class="vc-label" style="display:none;font-size:10px;color:var(--text3);margin-top:4px;margin-bottom:2px">Unificado USD</div>';
     colHtml+='<div class="vc-uni" style="font-family:\'IBM Plex Mono\',monospace;font-size:13px;font-weight:700;color:var(--gold);line-height:1.4;margin-top:3px">'+fmtUSD(ugv)+'</div>';
+    // Gastos del modulo (cuadro GASTOS MENSUALES de su solapa) y ganancia neta del mes.
+    // Se completa cuando llega la solapa del modulo (refreshGastosHome).
+    colHtml+='<div data-gasmod="'+normName(c.name)+'" data-gasmes="'+cmIdx+'" data-gasuni="'+ugv+'" style="margin-top:6px;padding-top:6px;border-top:1px dashed var(--border);font-family:\'IBM Plex Mono\',monospace;line-height:1.45">'
+      +'<div style="font-size:9px;color:var(--text3);letter-spacing:.3px">GASTOS</div>'
+      +'<div class="vc-gas" style="font-size:12px;font-weight:700;color:var(--rosa)">…</div>'
+      +'<div style="font-size:9px;color:var(--text3);letter-spacing:.3px;margin-top:2px">GANANCIA NETA</div>'
+      +'<div class="vc-neta" style="font-size:13px;font-weight:700;color:var(--green)">'+fmtUSD(ugv)+'</div>'
+      +'</div>';
     colHtml+='</div>';
     // Investment card below
     colHtml+='<div style="background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:7px 8px;text-align:center">';
@@ -5328,6 +5336,34 @@ function renderModuleKPIs(){
   container.parentNode.insertBefore(totRow,container.nextSibling);
   container.parentNode.insertBefore(totRow2,totRow.nextSibling);
   if(window.refreshCobradasCards)window.refreshCobradasCards();
+  refreshGastosHome();
+}
+
+// Columna de cada modulo en la home: GASTOS del mes (solapa del modulo, misma lectura
+// que el dashboard individual) y GANANCIA NETA = ganancia unificada - gastos.
+// Los pesos se pasan a dolares con la cotizacion de ese mes (cobRates), igual que adentro.
+function refreshGastosHome(){
+  var nodes=document.querySelectorAll('[data-gasmod]');
+  if(!nodes.length)return;
+  var rates=cobRates();
+  nodes.forEach(function(nd){
+    var key=nd.getAttribute('data-gasmod'),mi=+nd.getAttribute('data-gasmes'),uni=+nd.getAttribute('data-gasuni')||0;
+    var gEl=nd.querySelector('.vc-gas'),nEl=nd.querySelector('.vc-neta');
+    function pintar(){
+      var GS=window._vendorGastos[key];
+      var pp=GS&&GS.pesos?(GS.pesos[mi]||0):0,uu=GS&&GS.usd?(GS.usd[mi]||0):0;
+      var ab=cobAbs(2026,mi);
+      var gas=uu+(rates[ab]?pp/rates[ab]:0);
+      var neta=uni-gas;
+      gEl.textContent=gas?('-'+fmtUSD(gas)):fmtUSD(0);
+      gEl.title=gas?(fmtPesos(pp)+(uu?' + '+fmtUSD(uu):'')):(!VD_GASTOS_TAB[key]?'este módulo no tiene cuadro de gastos':(GS&&!GS.loading&&!GS.found?'la solapa '+VD_GASTOS_TAB[key]+' todavía no tiene cuadro GASTOS MENSUALES':'sin gastos cargados este mes'));
+      nEl.textContent=fmtUSD(neta);
+      nEl.style.color=neta<0?'var(--red)':'var(--green)';
+    }
+    pintar();
+    var GS=window._vendorGastos[key];
+    if(VD_GASTOS_TAB[key]&&(!GS||GS.loading))cargarGastosVendedor(key).then(function(){if(document.body.contains(nd))pintar();});
+  });
 }
 
 // ====== EQUIPOS DE NEGOCIOS — Vendor Team Dashboard ======

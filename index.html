@@ -140,6 +140,18 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);min
 .it-table tbody tr:hover td{background:rgba(212,168,83,.06)!important}
 .it-table tbody tr.it-active td{background:rgba(212,168,83,.08)}
 .it-table .col-usd{color:var(--green)}
+/* Columnas de INVERSION por modulo (pedido del cliente) */
+.it-table .col-inv{color:#cbd5e1}
+.it-table .col-inv .inv-cero{color:var(--text3)}
+.it-table .col-inv-tot{color:#e2e8f0;font-weight:700}
+.it-table .col-inv-first{border-left:2px solid color-mix(in srgb,#cbd5e1 35%,var(--border))}
+.it-table thead th.th-inv{color:#cbd5e1}
+.it-table .th-inv-ic{display:inline-block;margin-right:5px}
+.it-table .th-inv-ic .em3d{width:16px;height:16px;vertical-align:-3px}
+/* Con las columnas de inversion la tabla se desplaza a la derecha: la columna Mes queda fija */
+.it-table thead th:first-child,.it-table tbody td:first-child,.it-table tfoot td:first-child{position:sticky;left:0;z-index:2}
+.it-table thead th:first-child{z-index:3;background:var(--surface2)}
+.it-table tbody td:first-child,.it-table tfoot td:first-child{background:var(--surface)!important;box-shadow:2px 0 0 var(--border)}
 .it-table .col-pesos{color:var(--blue)}
 .it-table .col-cotiz{color:var(--text2)}
 .it-table .col-uni-pesos{color:var(--blue);font-size:14px;font-weight:700}
@@ -2271,6 +2283,7 @@ async function loadAllData(){
       // solapa: columna INV UNIF USD, primer bloque de meses = 2026, segundo = 2027,
       // dividido 2 como hace la planilla (la parte de Martin en la sociedad).
       try{await cargarInvSociedad('OSITO S.R.L.','osito s.r.l',0.5);}catch(e){console.log('Inv OSITO:',e);}
+      try{renderIngresosTotales();}catch(e){}
     }catch(e){window._invError=e.message||String(e);}
     // Fetch monthly data from "Cronograma de Inversiones": row 151 (gastos a pagar) and row 189 (compromisos a pagar), cols R-AC = Jan-Dec 2026
     function parseCronoRow(rangeData){
@@ -4236,12 +4249,26 @@ function renderIngresosTotales(){
   let tbody='';
   let totUSD=0,totPesos=0,totUniP=0,totUniU=0,totGastos=0,totFP=0,totFU=0;
   var curMonth=new Date().getMonth();
+  // INVERSION de cada modulo (U$D unificado, misma fuente que la tarjeta "Inversión Mes":
+  // PANEL DE CONTROL para Tecno/Creditos/Linea 314, solapa OSITO, y DASHBOARD MARTIN para el resto).
+  // En 2027 PATITO y GONZA quedan ocultos.
+  var INV_MODS=[{k:'tecno',n:'Tecno'},{k:'inversiones',n:'Inversiones'},{k:'creditos',n:'Creditos'},{k:'linea 314',n:'Linea 314'},
+    {k:'osito s.r.l',n:'Osito S.r.l.'},{k:'patito s.a',n:'Patito S.A.'},{k:'gonza',n:'Gonza'},{k:'mely',n:'Mely'}]
+    .filter(function(m){return !isExcluded(m.n)&&!(yearFilter==='2027'&&ocultoEn2027(m.n));});
+  function invDe(label,k,mi){
+    var src=label==='2027'?window._vendorInvestments27:window._vendorInvestments;
+    if(label==='2027'&&ocultoEn2027(k))return null;
+    var a=src&&src[k];return a?(a[mi]||0):0;
+  }
+  var invTot={},invTotAll=0;INV_MODS.forEach(function(m){invTot[m.k]=0;});
+  var NCOLS=9+INV_MODS.length+1;
 
   yearBlocks.forEach(function(blk,bi){
     if(yearFilter==='all'&&bi>0){
-      tbody+=`<tr style="height:6px;background:transparent"><td colspan="9"></td></tr>`;
+      tbody+=`<tr style="height:6px;background:transparent"><td colspan="${NCOLS}"></td></tr>`;
     }
     var yrTotU=0,yrTotP=0,yrUniP=0,yrUniU=0,yrGas=0,yrFP=0,yrFU=0;
+    var yrInv={},yrInvAll=0;INV_MODS.forEach(function(m){yrInv[m.k]=0;});
     for(var mi=0;mi<12;mi++){
       var row=dashRaw[blk.start+mi];
       if(!row)continue;
@@ -4261,8 +4288,13 @@ function renderIngresosTotales(){
         <td class="col-gastos">${fU(gastos)}</td>
         <td class="col-final-pesos">${fP(finalPesos)}</td>
         <td class="col-final-usd">${fU(finalUSD)}</td>
+        ${(function(){var h='',t=0;INV_MODS.forEach(function(m,ix){var v=invDe(blk.label,m.k,mi);
+          if(v==null){h+='<td class="col-inv'+(ix===0?' col-inv-first':'')+'">—</td>';return;}
+          t+=v;yrInv[m.k]+=v;h+='<td class="col-inv'+(ix===0?' col-inv-first':'')+'">'+(v?fU(v):'<span class="inv-cero">—</span>')+'</td>';});
+          yrInvAll+=t;return h+'<td class="col-inv-tot">'+fU(t)+'</td>';})()}
       </tr>`;
     }
+    INV_MODS.forEach(function(m){invTot[m.k]+=yrInv[m.k];});invTotAll+=yrInvAll;
     var tRow=dashRaw[blk.total];
     if(tRow){yrTotP=pv(tRow[5])||yrTotP;yrUniP=pv(tRow[7])||yrUniP;yrUniU=pv(tRow[8])||yrUniU;yrGas=pv(tRow[9])||yrGas;yrFP=pv(tRow[10])||yrFP;yrFU=pv(tRow[11])||yrFU;}
     totUSD+=yrTotU;totPesos+=yrTotP;totUniP+=yrUniP;totUniU+=yrUniU;totGastos+=yrGas;totFP+=yrFP;totFU+=yrFU;
@@ -4272,6 +4304,7 @@ function renderIngresosTotales(){
         <td class="col-usd">${fU(yrTotU)}</td><td class="col-pesos">${fP(yrTotP)}</td><td></td>
         <td class="col-uni-pesos">${fP(yrUniP)}</td><td class="col-uni-usd">${fU(yrUniU)}</td>
         <td class="col-gastos">${fU(yrGas)}</td><td class="col-final-pesos">${fP(yrFP)}</td><td class="col-final-usd">${fU(yrFU)}</td>
+        ${INV_MODS.map(function(m,ix){return '<td class="col-inv'+(ix===0?' col-inv-first':'')+'">'+fU(yrInv[m.k])+'</td>';}).join('')}<td class="col-inv-tot">${fU(yrInvAll)}</td>
       </tr>`;
     }
   });
@@ -4288,6 +4321,8 @@ function renderIngresosTotales(){
       <th>Gastos</th>
       <th>Total Neto $</th>
       <th>Total Neto U$D</th>
+      ${INV_MODS.map(function(m,ix){return '<th class="th-inv'+(ix===0?' col-inv-first':'')+'" title="Inversión '+m.n+' (U$D unificado)"><span class="th-inv-ic">'+modIcon(m.n)+'</span>Inv. '+m.n.replace(/ S\.r\.l\.| S\.A\./,'')+'</th>';}).join('')}
+      <th class="th-inv">Inversión Total</th>
     </tr></thead>
     <tbody>${tbody}</tbody>
     <tfoot><tr>
@@ -4300,6 +4335,7 @@ function renderIngresosTotales(){
       <td class="col-gastos">${fU(totGastos)}</td>
       <td class="col-final-pesos">${fP(totFP)}</td>
       <td class="col-final-usd">${fU(totFU)}</td>
+      ${INV_MODS.map(function(m,ix){return '<td class="col-inv'+(ix===0?' col-inv-first':'')+'">'+fU(invTot[m.k])+'</td>';}).join('')}<td class="col-inv-tot">${fU(invTotAll)}</td>
     </tr></tfoot>`;
 }
 

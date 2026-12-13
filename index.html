@@ -772,10 +772,18 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);min
   <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:20px">
     <h2 class="section-title" style="margin-bottom:0"><span class="dot" style="background:var(--gold)"></span>Resumen General del <em id="mesActualLabel">Mes Actual</em></h2>
     <select id="mesActualSelect" onchange="setMesActual(parseInt(this.value))" style="background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:6px 12px;font-size:12px;font-weight:600;cursor:pointer;outline:none">
-      <option value="0">Enero</option><option value="1">Febrero</option><option value="2">Marzo</option>
-      <option value="3">Abril</option><option value="4">Mayo</option><option value="5">Junio</option>
-      <option value="6">Julio</option><option value="7">Agosto</option><option value="8">Septiembre</option>
-      <option value="9">Octubre</option><option value="10">Noviembre</option><option value="11">Diciembre</option>
+      <optgroup label="2026">
+      <option value="0">Enero 2026</option><option value="1">Febrero 2026</option><option value="2">Marzo 2026</option>
+      <option value="3">Abril 2026</option><option value="4">Mayo 2026</option><option value="5">Junio 2026</option>
+      <option value="6">Julio 2026</option><option value="7">Agosto 2026</option><option value="8">Septiembre 2026</option>
+      <option value="9">Octubre 2026</option><option value="10">Noviembre 2026</option><option value="11">Diciembre 2026</option>
+      </optgroup>
+      <optgroup label="2027">
+      <option value="12">Enero 2027</option><option value="13">Febrero 2027</option><option value="14">Marzo 2027</option>
+      <option value="15">Abril 2027</option><option value="16">Mayo 2027</option><option value="17">Junio 2027</option>
+      <option value="18">Julio 2027</option><option value="19">Agosto 2027</option><option value="20">Septiembre 2027</option>
+      <option value="21">Octubre 2027</option><option value="22">Noviembre 2027</option><option value="23">Diciembre 2027</option>
+      </optgroup>
     </select>
   </div>
   <div id="kpiCardsRow" style="display:flex;gap:24px;align-items:stretch;margin-bottom:28px;max-width:700px;margin-left:auto;margin-right:auto;justify-content:center">
@@ -2108,11 +2116,19 @@ async function loadAllData(){
       PANELES.forEach(function(p,pi){
         var rows=_panRes[pi];if(!rows||!rows.length)return;
         var z=function(){return[0,0,0,0,0,0,0,0,0,0,0,0];};
-        var d={ganPesos:z(),ganUSD:z(),invUSD:z(),invPesos:z(),invUnif:z()},seen={};
+        var d={ganPesos:z(),ganUSD:z(),invUSD:z(),invPesos:z(),invUnif:z()},seen={},seen27={};
+        // El segundo bloque de meses de la solapa es el Año 2027.
+        d.y27={ganPesos:z(),ganUSD:z(),invUSD:z(),invPesos:z(),invUnif:z()};
         for(var ri=0;ri<rows.length;ri++){
           var r=rows[ri];if(!r||!r[0])continue;
           var mIdx=PANEL_MESES.indexOf(String(r[0]).trim().toLowerCase());
-          if(mIdx<0||seen[mIdx])continue;
+          if(mIdx<0)continue;
+          if(seen[mIdx]){
+            if(!seen27[mIdx]){seen27[mIdx]=1;
+              d.y27.ganPesos[mIdx]=pNum(r[2]);d.y27.ganUSD[mIdx]=pNum(r[3]);d.y27.invUSD[mIdx]=pNum(r[4]);
+              d.y27.invPesos[mIdx]=pNum(r[5]);d.y27.invUnif[mIdx]=pNum(r[6]);}
+            continue;
+          }
           seen[mIdx]=1;
           d.ganPesos[mIdx]=pNum(r[2]);
           d.ganUSD[mIdx]=pNum(r[3]);
@@ -2140,8 +2156,10 @@ async function loadAllData(){
     renderAll();
     // Fetch monthly investment data from DASHBOARD MARTIN section "Inversiones Mensuales de cada Vendedor UNIFICADO EN DOLARES"
     try{
-      var invRows=await fetchSheetRange('DASHBOARD MARTIN','C310:P345');
+      // C..AD: Enero a Diciembre 2026 (E..P) y Enero a Diciembre 2027 (Q..AB).
+      var invRows=await fetchSheetRange('DASHBOARD MARTIN','C310:AD345');
       window._vendorInvestments={};
+      window._vendorInvestments27={};
       function parseInvVal(v){if(typeof v==='number')return Math.abs(v);if(typeof v==='string'){var neg=v.indexOf('-')>=0?-1:1;var cl=v.replace(/[^0-9.,]/g,'').replace(/\./g,'').replace(',','.');var n=parseFloat(cl);return isNaN(n)?0:Math.abs(n*neg);}return 0;}
       if(invRows){
         var invStarted=false;
@@ -2160,12 +2178,16 @@ async function loadAllData(){
           }
           var vnKey=vnl.replace(/\.+$/,'').trim();
           window._vendorInvestments[vnKey]=monthly;
+          var monthly27=[0,0,0,0,0,0,0,0,0,0,0,0];
+          for(var mi=0;mi<12;mi++)monthly27[mi]=parseInvVal(row[mi+14]);
+          window._vendorInvestments27[vnKey]=monthly27;
         }
       }
       // TECNO y CREDITOS mandan desde las solapas PANEL DE CONTROL: se reaplican porque
       // esas filas quedaron vacias en DASHBOARD MARTIN y el bloque de arriba las pisa con 0.
       var _pc=window._panelControl||{};
-      Object.keys(_pc).forEach(function(k){window._vendorInvestments[k]=_pc[k].invUnif;});
+      Object.keys(_pc).forEach(function(k){window._vendorInvestments[k]=_pc[k].invUnif;
+        if(_pc[k].y27)window._vendorInvestments27[k]=_pc[k].y27.invUnif;});
     }catch(e){window._invError=e.message||String(e);}
     // Fetch monthly data from "Cronograma de Inversiones": row 151 (gastos a pagar) and row 189 (compromisos a pagar), cols R-AC = Jan-Dec 2026
     function parseCronoRow(rangeData){
@@ -3901,7 +3923,8 @@ function renderDetalleIngresos(){
       let totalUSD=0,totalPesos=0;
       let hasAnyData=false;
 
-      const filteredVend=filterVendedor!=='all'?vendRows.filter(vr=>vr.name===filterVendedor):vendRows;
+      var vendBlk=blk.label==='2027'?vendRows.filter(vr=>!ocultoEn2027(vr.name)):vendRows;
+      const filteredVend=filterVendedor!=='all'?vendBlk.filter(vr=>vr.name===filterVendedor):vendBlk;
 
       let tbodyHTML='';
       filteredVend.forEach(vr=>{
@@ -4529,12 +4552,23 @@ function toggleCompactRankingLayout(){
   }
 }
 
-var _mesActualIdx=new Date().getMonth();
+// Mes elegido en "Resumen General del Mes Actual": 0..11 = Enero..Diciembre 2026,
+// 12..23 = Enero..Diciembre 2027.
+function mesSel(idx){return {y:idx>=12?2027:2026,m:idx%12};}
+function mesHoyIdx(){var d=new Date(),y=d.getFullYear(),m=d.getMonth();if(y>=2028)return 23;return y===2027?12+m:m;}
+// Fila de la tabla de arriba de DASHBOARD MARTIN (Ingresos Generales) para ese mes:
+// 2026 arranca en la fila 3 y 2027 en la 17 (mismas filas que usa Ingresos Generales).
+function mesTopRow(idx){var s=mesSel(idx);return (s.y===2027?17:3)+s.m;}
+// En 2027 PATITO y GONZA quedan ocultos (pedido del cliente, por el momento).
+var OCULTOS_2027=['patito s.a','patito','pato','gonza'];
+function ocultoEn2027(name){return OCULTOS_2027.indexOf(String(name||'').trim().toLowerCase().replace(/\.+$/,''))>=0;}
+var _mesActualIdx=mesHoyIdx();
 function setMesActual(idx){
   _mesActualIdx=idx;
   var meses=['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
   var label=document.getElementById('mesActualLabel');
-  if(label) label.textContent=idx===new Date().getMonth()?'Mes Actual':meses[idx]+' 2026';
+  var ms=mesSel(idx);
+  if(label) label.textContent=idx===mesHoyIdx()?'Mes Actual':meses[ms.m]+' '+ms.y;
   renderMesActualCards();
   renderModuleKPIs();
 }
@@ -4542,15 +4576,15 @@ function renderMesActualCards(){
   if(!dashRaw||dashRaw.length<20)return;
   var cmNames=['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
   var cmIdx=_mesActualIdx;
-  var cmName=cmNames[cmIdx];
-  var cmRow=3+cmIdx;
+  var cmName=cmNames[cmIdx%12]+(cmIdx>=12?' 2027':'');
+  var cmRow=mesTopRow(cmIdx);
   var cmUniUSD=dashNum(cmRow,8);
   var cmUniPesos=dashNum(cmRow,7);
   var mLeft=document.getElementById('kpiMonthLeft');
   var mRight=document.getElementById('kpiMonthRight');
-  var mesLabel=cmIdx===new Date().getMonth()?'Mes Actual':cmName;
-  if(mLeft){mLeft.style.display='flex';mLeft.innerHTML='<div style="font-size:11px;font-weight:700;letter-spacing:1.5px;color:var(--gold);text-transform:uppercase;margin-bottom:8px">'+mesLabel+'</div><div style="font-size:10px;font-weight:700;letter-spacing:1px;color:var(--text3);text-transform:uppercase;margin-bottom:6px">'+cmName+' 2026</div><div style="font-family:\'IBM Plex Mono\',monospace;font-size:22px;font-weight:800;color:var(--blue);line-height:1.2">'+fmtPesos(cmUniPesos)+'</div><div style="font-size:10px;color:var(--text3);margin-top:4px">Ganancia Unificada Pesos</div><div style="width:40px;height:2px;background:var(--gold);margin:8px auto 0"></div>';}
-  if(mRight){mRight.style.display='flex';mRight.innerHTML='<div style="font-size:11px;font-weight:700;letter-spacing:1.5px;color:var(--gold);text-transform:uppercase;margin-bottom:8px">'+mesLabel+'</div><div style="font-size:10px;font-weight:700;letter-spacing:1px;color:var(--text3);text-transform:uppercase;margin-bottom:6px">'+cmName+' 2026</div><div style="font-family:\'IBM Plex Mono\',monospace;font-size:22px;font-weight:800;color:var(--green);line-height:1.2">'+fmtUSD(cmUniUSD)+'</div><div style="font-size:10px;color:var(--text3);margin-top:4px">Ganancia Unificada U$D</div><div style="width:40px;height:2px;background:var(--gold);margin:8px auto 0"></div>';}
+  var mesLabel=cmIdx===mesHoyIdx()?'Mes Actual':cmNames[cmIdx%12];
+  if(mLeft){mLeft.style.display='flex';mLeft.innerHTML='<div style="font-size:11px;font-weight:700;letter-spacing:1.5px;color:var(--gold);text-transform:uppercase;margin-bottom:8px">'+mesLabel+'</div><div style="font-size:10px;font-weight:700;letter-spacing:1px;color:var(--text3);text-transform:uppercase;margin-bottom:6px">'+cmName+(cmIdx>=12?'':' 2026')+'</div><div style="font-family:\'IBM Plex Mono\',monospace;font-size:22px;font-weight:800;color:var(--blue);line-height:1.2">'+fmtPesos(cmUniPesos)+'</div><div style="font-size:10px;color:var(--text3);margin-top:4px">Ganancia Unificada Pesos</div><div style="width:40px;height:2px;background:var(--gold);margin:8px auto 0"></div>';}
+  if(mRight){mRight.style.display='flex';mRight.innerHTML='<div style="font-size:11px;font-weight:700;letter-spacing:1.5px;color:var(--gold);text-transform:uppercase;margin-bottom:8px">'+mesLabel+'</div><div style="font-size:10px;font-weight:700;letter-spacing:1px;color:var(--text3);text-transform:uppercase;margin-bottom:6px">'+cmName+(cmIdx>=12?'':' 2026')+'</div><div style="font-family:\'IBM Plex Mono\',monospace;font-size:22px;font-weight:800;color:var(--green);line-height:1.2">'+fmtUSD(cmUniUSD)+'</div><div style="font-size:10px;color:var(--text3);margin-top:4px">Ganancia Unificada U$D</div><div style="width:40px;height:2px;background:var(--gold);margin:8px auto 0"></div>';}
 }
 
 function renderKPIs(){
@@ -4938,6 +4972,17 @@ function cargarCobradasCronograma(){
       // pend = lo que falta pagar del mes · pag = lo que ya se pago (tildado)
       window._cronoPagarCSV={compromisos:c26,gastos:g26,
         compPag:cPag,compPend:cPend,gastPag:gPag,gastPend:gPend,compPendItems:cItems};
+      // Mismo calculo para Enero a Diciembre 2027 (selector de mes de la home).
+      var y27={compromisos:[],gastos:[],compPag:[],compPend:[],gastPag:[],gastPend:[],compPendItems:[]};
+      for(var m27=0;m27<12;m27++){
+        var ab7=cobAbs(2027,m27);
+        y27.compPendItems.push(pagar.compPendItems[ab7]||[]);
+        var ct7=Math.round(pagar.compromisos[ab7]||0),cp7=Math.round(pagar.compromisosPag[ab7]||0);
+        var gt7=Math.round(pagar.gastos[ab7]||0),gp7=Math.round(pagar.gastosPag[ab7]||0);
+        y27.compromisos.push(ct7);y27.compPag.push(cp7);y27.compPend.push(ct7-cp7);
+        y27.gastos.push(gt7);y27.gastPag.push(gp7);y27.gastPend.push(gt7-gp7);
+      }
+      window._cronoPagarCSV.y27=y27;
       if(!window._cronoPagarAplicado&&typeof renderAll==='function'){
         window._cronoPagarAplicado=true;
         try{renderAll();}catch(e){}
@@ -5151,6 +5196,7 @@ function renderModuleKPIs(){
   container.innerHTML='';
 
   var cmIdx=_mesActualIdx;
+  var _ms=mesSel(cmIdx),yy=_ms.y,mm=_ms.m;
 
   // Find Balance section dynamically (same logic as renderModules)
   var socStart=-1,martStart=-1;
@@ -5179,6 +5225,19 @@ function renderModuleKPIs(){
   // Monthly data row for current month: header rows are vendorName, Año2025, Año2026, then Enero=cmIdx0
   var socMonRow=socStart+3+cmIdx;
   var martMonRow=martStart+3+cmIdx;
+  // 2027: cada bloque tiene su propio "Año 2027" seguido de Enero..Diciembre.
+  function enero27(from){
+    for(var r=from;r<Math.min(from+60,dashRaw.length);r++){
+      var l=dashRaw[r]&&dashRaw[r][2];var l2=dashRaw[r+1]&&dashRaw[r+1][2];
+      if(typeof l==='string'&&l.replace(/\s+/g,' ').trim().toLowerCase()==='año 2027'&&typeof l2==='string'&&l2.trim().toLowerCase()==='enero')return r+1;
+    }
+    return -1;
+  }
+  if(yy===2027){
+    var e27s=enero27(socStart),e27m=enero27(martStart);
+    socMonRow=e27s>=0?e27s+mm:-1;
+    martMonRow=e27m>=0?e27m+mm:-1;
+  }
 
   // Collect all 12 vendors into array for sorting
   var cards=[];
@@ -5199,7 +5258,14 @@ function renderModuleKPIs(){
     cards.push({name:name,icon:martIcons[i],usd:usd,pesos:pesos});
   });
 
-  cards=cards.filter(function(c){return c.name&&!isExcluded(c.name);});
+  // TECNO y CREDITOS: en 2026 applyPanelControlToRaw ya escribio sus PANEL DE CONTROL en
+  // dashRaw; en 2027 se toman del segundo bloque (Año 2027) de esas mismas solapas.
+  if(yy===2027){
+    var _pc27=window._panelControl||{};
+    cards.forEach(function(c){var k=String(c.name).trim().toLowerCase();
+      if((k==='tecno'||k==='creditos')&&_pc27[k]&&_pc27[k].y27){c.usd=_pc27[k].y27.ganUSD[mm]||0;c.pesos=_pc27[k].y27.ganPesos[mm]||0;}});
+  }
+  cards=cards.filter(function(c){return c.name&&!isExcluded(c.name)&&!(yy===2027&&ocultoEn2027(c.name));});
 
   // Sort by "Ganancias Unificado en Dolares" (Dashboard Martin rows 93-103, fetched via range)
   var uniGains={};
@@ -5216,16 +5282,16 @@ function renderModuleKPIs(){
   cards.sort(function(a,b){return(uniGains[normName(b.name)]||0)-(uniGains[normName(a.name)]||0);});
 
   // Get investment data for current month
-  var invData=window._vendorInvestments||{};
+  var invData=(yy===2027?window._vendorInvestments27:window._vendorInvestments)||{};
   // Cuotas ya cobradas (tildadas) del mes que esta elegido arriba. Los numeros los
   // completa refreshCobradasCards() cuando llegan las planillas de cada modulo.
-  var _cobAbsMes=cobAbs(2026,cmIdx);
+  var _cobAbsMes=cobAbs(yy,mm);
 
   // Render sorted cards: ganancia card + investment card below each + accumulate totals
   var totUSD=0,totPesos=0,totUni=0,totInv=0,totCobrarPesos=0,totCobrarUSD=0,totCobrarUnif=0,totRecupero=0;
   cards.forEach(function(c,ci){
     var invMonthly=invData[normName(c.name)]||[];
-    var invVal=invMonthly[cmIdx]||0;
+    var invVal=invMonthly[mm]||0;
     var cobrarKey=normName(c.name);
     var cobPesos=0,cobUSD=0,cobUnif=0;
     function getMonth1(src,mi){for(var ck in src){if(normName(ck)===cobrarKey){var cm=src[ck];return(cm&&cm[mi])||0;}}return 0;}
@@ -5290,19 +5356,20 @@ function renderModuleKPIs(){
   totRow.style.setProperty('--kpi-n','7');
   totRow.setAttribute('data-totrow','kpiModulesRow');
   var compVal=0;
-  if(invDeudasMensuales&&invDeudasMensuales[cmIdx]!=null){compVal=invDeudasMensuales[cmIdx];}
+  if(yy===2026&&invDeudasMensuales&&invDeudasMensuales[cmIdx]!=null){compVal=invDeudasMensuales[cmIdx];}
   // Compromisos del mes separados: lo que falta pagar y lo que ya se pago (tildado).
   var _cp=window._cronoPagarCSV||null;
-  var compPend=_cp&&_cp.compPend?_cp.compPend[cmIdx]:compVal;
-  var compPag=_cp&&_cp.compPag?_cp.compPag[cmIdx]:0;
+  if(yy===2027)_cp=_cp&&_cp.y27?_cp.y27:null;
+  var compPend=_cp&&_cp.compPend?_cp.compPend[mm]:compVal;
+  var compPag=_cp&&_cp.compPag?_cp.compPag[mm]:0;
   // Orden: primero lo que entra (a cobrar, cobrado, recupero), despues lo que sale
   // (inversion, compromisos pendientes y pagados) y al final el balance del mes.
-  var pendItems=(_cp&&_cp.compPendItems)?(_cp.compPendItems[cmIdx]||[]):[];
+  var pendItems=(_cp&&_cp.compPendItems)?(_cp.compPendItems[mm]||[]):[];
   totRow.appendChild(cobradasTotalCard('totRestaMes','Resta Cobrar del Mes','pend'));
   totRow.appendChild(cobradasTotalCard('totCobMes','Cuotas Cobradas del Mes'));
   totRow.appendChild(kpiTile({icon:'rec',label:'Recupero de Inversión',color:'var(--purple)',
     value:fmtUSD(totRecupero),valueColor:kpiColor(totRecupero,'var(--purple)'),note:'acumulado de los módulos'}));
-  totRow.appendChild(kpiTile({icon:'inv',label:'Inversión del Mes',color:'#cbd5e1',value:fmtUSD(totInv),note:'suma de los 8 módulos'}));
+  totRow.appendChild(kpiTile({icon:'inv',label:'Inversión del Mes',color:'#cbd5e1',value:fmtUSD(totInv),note:'suma de los '+cards.length+' módulos'}));
   totRow.appendChild(kpiTile({icon:'fact',label:'Compromisos de Pagos',color:'var(--rosa)',
     value:fmtUSD(compPend),valueColor:kpiColor(compPend,'var(--rosa)'),
     lines:pendItems.slice(0,4).map(function(it){return {k:it.n,v:fmtUSD(it.v),c:'var(--rosa)',wrap:true};}),
@@ -5316,10 +5383,12 @@ function renderModuleKPIs(){
   // unificada del mes menos esos gastos. Es lo mismo que la columna TOTAL NETO de la
   // tabla Ingresos Generales de DASHBOARD MARTIN, y se usa para controlarlo.
   var _cpG=window._cronoPagarCSV||null;
-  var gasTot=_cpG&&_cpG.gastos?(_cpG.gastos[cmIdx]||0):((cronGastosAPagar&&cronGastosAPagar[cmIdx])||0);
-  var gasPag=_cpG&&_cpG.gastPag?(_cpG.gastPag[cmIdx]||0):0;
-  var gasPend=_cpG&&_cpG.gastPend?(_cpG.gastPend[cmIdx]||0):gasTot;
-  var uniP=dashNum(3+cmIdx,7),uniU=dashNum(3+cmIdx,8),cotM=dashNum(3+cmIdx,6);
+  if(yy===2027)_cpG=_cpG&&_cpG.y27?_cpG.y27:null;
+  var gasTot=_cpG&&_cpG.gastos?(_cpG.gastos[mm]||0):((yy===2026&&cronGastosAPagar&&cronGastosAPagar[cmIdx])||0);
+  var gasPag=_cpG&&_cpG.gastPag?(_cpG.gastPag[mm]||0):0;
+  var gasPend=_cpG&&_cpG.gastPend?(_cpG.gastPend[mm]||0):gasTot;
+  var _tr=mesTopRow(cmIdx);
+  var uniP=dashNum(_tr,7),uniU=dashNum(_tr,8),cotM=dashNum(_tr,6);
   var netU=uniU-gasTot,netP=uniP-gasTot*(cotM||0);
   var totRow2=document.createElement('div');
   totRow2.className='kpi-grid';
@@ -5352,7 +5421,7 @@ function refreshGastosHome(){
     function pintar(){
       var GS=window._vendorGastos[key];
       var pp=GS&&GS.pesos?(GS.pesos[mi]||0):0,uu=GS&&GS.usd?(GS.usd[mi]||0):0;
-      var ab=cobAbs(2026,mi);
+      var ab=cobAbs(mi>=12?2027:2026,mi%12);
       var gas=uu+(rates[ab]?pp/rates[ab]:0);
       var neta=uni-gas;
       gEl.textContent=gas?('-'+fmtUSD(gas)):fmtUSD(0);

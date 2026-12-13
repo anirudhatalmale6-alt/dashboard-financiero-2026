@@ -595,9 +595,10 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);min
   background:linear-gradient(165deg,color-mix(in srgb,var(--kc) 10%,var(--surface)) 0%,var(--surface) 60%);
   border:1px solid color-mix(in srgb,var(--kc) 32%,var(--border));transition:transform .2s,box-shadow .2s}
 .vd2-card:hover{transform:translateY(-2px);box-shadow:0 10px 28px -14px color-mix(in srgb,var(--kc) 60%,transparent)}
-.vd2-ico{width:50px;height:50px;border-radius:15px;display:grid;place-items:center;color:var(--kc);
+.vd2-ico{width:66px;height:66px;border-radius:18px;display:grid;place-items:center;color:var(--kc);
   background:color-mix(in srgb,var(--kc) 16%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--kc) 30%,transparent)}
 .vd2-ico svg{width:26px;height:26px}
+.vd2-ico .ic3d{width:48px;height:48px}
 .vd2-title{font-size:12px;font-weight:700;letter-spacing:.7px;text-transform:uppercase;color:var(--text2);margin-top:2px}
 .vd2-main{font-family:'IBM Plex Mono',monospace;font-size:28px;font-weight:700;line-height:1.1;letter-spacing:-.5px;white-space:nowrap}
 .vd2-pills{display:flex;flex-wrap:wrap;justify-content:center;gap:6px}
@@ -659,11 +660,20 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);min
 .kpi-line.kpi-wrap>span:first-child{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.3;font-size:10px}
 .kpi-note{text-transform:uppercase;letter-spacing:.5px;font-size:9.5px;color:var(--text3);margin-top:auto;padding-top:8px}
 .kpi-lines+.kpi-note{margin-top:0;padding-top:5px}
-.kpi-ico{width:36px;height:36px;border-radius:11px;display:grid;place-items:center;color:var(--kc);margin:0 auto 8px;
+.kpi-ico{width:60px;height:60px;border-radius:16px;display:grid;place-items:center;color:var(--kc);margin:0 auto 8px;
   background:color-mix(in srgb,var(--kc) 15%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--kc) 28%,transparent)}
 .kpi-ico svg{width:20px;height:20px}
-.mini-ico{display:inline-block;width:11px;height:11px;vertical-align:-1px;margin-right:4px}
-.mini-ico svg{width:100%;height:100%}
+.kpi-ico .ic3d{width:44px;height:44px}
+.mini-ico{display:inline-block;width:17px;height:17px;vertical-align:-4px;margin-right:5px}
+.mini-ico svg,.mini-ico .ic3d{width:100%;height:100%}
+/* Iconos 3D a color (Fluent Emoji de Microsoft, licencia MIT) guardados en ic/ */
+.ic3d{display:block;object-fit:contain;filter:drop-shadow(0 2px 3px rgba(0,0,0,.25));pointer-events:none}
+.mini-ico .ic3d{display:inline-block;filter:none}
+.em3d{display:inline-block;width:1.35em;height:1.35em;vertical-align:-.3em;object-fit:contain}
+.vc-icon .em3d{width:38px;height:38px;vertical-align:middle}
+.vc-icon{margin-bottom:6px!important}
+.sec-ic{width:34px;height:34px;object-fit:contain;margin-right:10px;vertical-align:-7px;display:inline-block;filter:drop-shadow(0 2px 3px rgba(0,0,0,.25))}
+.section-title .sec-ic + .dot{display:none}
 /* Contenido centrado (pedido del cliente): titulo, numero, detalle y nota */
 .kpi-tile{text-align:center;align-items:center}
 .kpi-head{justify-content:center}
@@ -1173,7 +1183,75 @@ function togglePanel(name){
 }
 
 // Build panel groups and sections dynamically from CUOTAS_PANELS config
-var VENDOR_ICONS={'TECNO':'💰','CRÉDITOS':'💳','INVERSIONES':'📈','LINEA 314':'📡','OSITO':'🏢','MELY':'👩','GONZA':'🤝','TOBIAS':'🧑','TINO':'💻','PATITO':'📦'};
+var VENDOR_ICONS={'TECNO':'📱','CRÉDITOS':'💳','INVERSIONES':'🏦','LINEA 314':'📡','OSITO':'🧸','MELY':'👩','GONZA':'🤝','TOBIAS':'🧑','TINO':'💻','PATITO':'🦆'};
+// Un icono por modulo, buscado por nombre (antes cada lista tenia su propio orden).
+var MOD_EMOJI={'tecno':'📱','inversiones':'🏦','creditos':'💳','créditos':'💳','linea 314':'📡','osito s.r.l':'🧸','osito':'🧸',
+  'patito s.a':'🦆','patito':'🦆','gonza':'🤝','mely':'👩','tobias':'🧑','tino':'💻'};
+function modIcon(n){var k=String(n||'').trim().toLowerCase().replace(/\.+$/,'');return MOD_EMOJI[k]||'📊';}
+// Cada emoji del dash se muestra como icono 3D a color (archivos en ic/).
+var EMOJI_IMG={'📱':'tecno','🏦':'inversiones','💳':'creditos','📡':'linea','🧸':'osito','🦆':'patito','🤝':'gonza','👩':'mely',
+  '🧑':'tobias','💻':'tino','📈':'gan','💰':'neta','📊':'chart','💵':'dollar','📅':'calendar','📋':'clip','💸':'gas','🏠':'house',
+  '🚗':'car','🧾':'fact','💼':'inv','📝':'memo','📉':'down','👤':'bust','⚠️':'warn','⚠':'warn','🏢':'office','📦':'package','🏆':'trophy'};
+var _EMO_RE=new RegExp('('+Object.keys(EMOJI_IMG).sort(function(a,b){return b.length-a.length;}).map(function(k){return k.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');}).join('|')+')\uFE0F?','g');
+var _EMO_SKIP={SCRIPT:1,STYLE:1,OPTION:1,SELECT:1,TEXTAREA:1,TITLE:1,CANVAS:1};
+function emojify(root){
+  if(!root||(root.nodeType!==1&&root.nodeType!==11))return;
+  if(root.nodeType===1&&_EMO_SKIP[root.tagName])return;
+  var w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,null),nodes=[],n;
+  while((n=w.nextNode())){_EMO_RE.lastIndex=0;if(_EMO_RE.test(n.nodeValue)&&!(n.parentNode&&_EMO_SKIP[n.parentNode.tagName]))nodes.push(n);}
+  nodes.forEach(function(t){
+    var txt=t.nodeValue,frag=document.createDocumentFragment(),last=0,m;
+    _EMO_RE.lastIndex=0;
+    while((m=_EMO_RE.exec(txt))){
+      if(m.index>last)frag.appendChild(document.createTextNode(txt.slice(last,m.index)));
+      var im=document.createElement('img');im.className='em3d';im.alt=m[1];im.draggable=false;
+      im.src='ic/'+EMOJI_IMG[m[1]]+'.png';frag.appendChild(im);last=m.index+m[0].length;
+    }
+    if(last<txt.length)frag.appendChild(document.createTextNode(txt.slice(last)));
+    if(t.parentNode)t.parentNode.replaceChild(frag,t);
+  });
+}
+// Icono a color al lado de cada titulo de seccion.
+var SEC_ICON={secIngresosTotales:'dollar',secResumenAnio:'calendar',secResumenHistorico:'acum',secAcumuladoAnual:'gan',
+  secDetalleIngresos:'cal',secModulos:'office',secRanking:'trophy',secCuotas:'dollar',secCuotasPesos:'coin',
+  secCuotasUnif:'bal',secGastosInv:'gas',secInvBalance:'inversiones',secBalanceGeneral:'chart'};
+function secIconFor(el){
+  if(el.id&&SEC_ICON[el.id])return SEC_ICON[el.id];
+  var t=(el.textContent||'').toLowerCase();
+  if(t.indexOf('mes actual')>=0||/^mes\b/.test(t.trim()))return 'tearcal';
+  if(t.indexOf('balance acumulado')>=0)return 'bal';
+  if(t.indexOf('detalle mensual')>=0)return 'acum';
+  if(/^año\s/.test(t.trim()))return 'calendar';
+  return null;
+}
+function decorarTitulos(root){
+  if(!root||root.nodeType!==1)return;
+  var list=root.matches&&root.matches('.section-title')?[root]:[].slice.call(root.querySelectorAll('.section-title'));
+  list.forEach(function(el){
+    if(el.querySelector('.sec-ic'))return;
+    var f=secIconFor(el);if(!f)return;
+    var im=document.createElement('img');im.className='sec-ic';im.alt='';im.src='ic/'+f+'.png';
+    el.insertBefore(im,el.firstChild);
+  });
+}
+(function(){
+  function start(){
+    emojify(document.body);decorarTitulos(document.body);
+    new MutationObserver(function(muts){
+      muts.forEach(function(mu){
+        if(mu.type==='characterData'){emojify(mu.target.parentNode);return;}
+        // Si se reescribe el texto de un titulo de seccion, se le vuelve a poner el icono.
+        var tg=mu.target;
+        if(tg&&tg.nodeType===1&&tg.closest){var st=tg.closest('.section-title');if(st)decorarTitulos(st);}
+        mu.addedNodes.forEach(function(nd){
+          if(nd.nodeType===1){emojify(nd);decorarTitulos(nd);}
+          else if(nd.nodeType===3&&nd.parentNode)emojify(nd.parentNode);
+        });
+      });
+    }).observe(document.body,{childList:true,subtree:true,characterData:true});
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
+})();
 function buildCuotasPanels(){
   // Preserve open panel state across rebuilds
   var openPanels={};
@@ -3662,7 +3740,7 @@ function renderVendedorDash(){
 
     container.innerHTML+=`
       <div class="module-detail">
-        <div class="module-detail-title"><span class="icon">${icons[idx%icons.length]}</span>${name}</div>
+        <div class="module-detail-title"><span class="icon">${modIcon(name)}</span>${name}</div>
         <table class="module-table">
           <thead><tr><th>Mes</th><th>Ganancia U$D</th><th>Ganancia $</th></tr></thead>
           <tbody>${tbodyHTML}</tbody>
@@ -5222,8 +5300,8 @@ function renderModuleKPIs(){
   var mn=window._martVendorNames||[];
   var socDef=['Osito S.r.l.','Patito S.A.','Gonza','Mely','Tobias','Tino'];
   var martDef=['Tecno','Inversiones','Creditos','Linea 314'];
-  var socIcons=['📦','🏢','🤝','👩','🧑','💻'];
-  var martIcons=['📈','💳','💰','📡','',''];
+  var socIcons=['🧸','🦆','🤝','👩','🧑','💻'];
+  var martIcons=['📱','🏦','💳','📡','',''];
   var offsets=[{u:4,p:5,rng:0},{u:9,p:10,rng:5},{u:14,p:15,rng:10},{u:19,p:20,rng:15},{u:24,p:25,rng:20},{u:29,p:30,rng:25}];
 
   function dv(row,col){if(!dashRaw[row])return 0;var v=dashRaw[row][col];if(typeof v==='number')return v;if(typeof v==='string'){var neg=v.includes('-')?-1:1;var cl=v.replace(/[^\d.,]/g,'').replace(/\./g,'').replace(',','.');var n=parseFloat(cl);return isNaN(n)?0:n*neg;}return 0;}
@@ -5452,8 +5530,8 @@ function _teamVendorList(){
   var sn=window._socVendorNames||[],mn=window._martVendorNames||[];
   var socDef=['Osito S.r.l.','Patito S.A.','Gonza','Mely','Tobias','Tino'];
   var martDef=['Tecno','Inversiones','Creditos','Linea 314'];
-  var socIcons=['📦','🏢','🤝','👩','🧑','💻'];
-  var martIcons=['📈','💳','💰','📡','',''];
+  var socIcons=['🧸','🦆','🤝','👩','🧑','💻'];
+  var martIcons=['📱','🏦','💳','📡','',''];
   var offsets=[{u:4,p:5,rng:0},{u:9,p:10,rng:5},{u:14,p:15,rng:10},{u:19,p:20,rng:15},{u:24,p:25,rng:20},{u:29,p:30,rng:25}];
   function normName(s){return String(s).trim().toLowerCase().replace(/\.+$/,'');}
   var cards=[];
@@ -5535,6 +5613,10 @@ function exitTeamDash(){
 
 // Iconos de linea (SVG propio, sin librerias) para las tarjetas del Dashboard Individual.
 var VD_ICONS=(function(){
+  // Iconos 3D a color (pedido del cliente: mas grandes, en colores y mas intuitivos).
+  function im(f){return '<img class="ic3d" src="ic/'+f+'.png" alt="">';}
+  return {gan:im('gan'),gas:im('gas'),neta:im('neta'),inv:im('inv'),cob:im('cob'),cobr:im('cobr'),rec:im('rec'),
+    pend:im('pend'),fact:im('fact'),factok:im('factok'),bal:im('bal'),acum:im('acum')};
   function sv(b){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'+b+'</svg>';}
   return {
     gan:sv('<polyline points="3 17 9 11 13 15 21 7"/><polyline points="14 7 21 7 21 14"/>'),
@@ -5994,8 +6076,8 @@ function renderResumenRange(containerId,mode){
   var mn=window._martVendorNames||[];
   var socDef=['Osito S.r.l.','Patito S.A.','Gonza','Mely','Tobias','Tino'];
   var martDef=['Tecno','Inversiones','Creditos','Linea 314'];
-  var socIcons=['📦','🏢','🤝','👩','🧑','💻'];
-  var martIcons=['📈','💳','💰','📡','',''];
+  var socIcons=['🧸','🦆','🤝','👩','🧑','💻'];
+  var martIcons=['📱','🏦','💳','📡','',''];
   var offsets=[{u:4,p:5,rng:0},{u:9,p:10,rng:5},{u:14,p:15,rng:10},{u:19,p:20,rng:15},{u:24,p:25,rng:20},{u:29,p:30,rng:25}];
 
   function dv(row,col){if(!dashRaw[row])return 0;var v=dashRaw[row][col];if(typeof v==='number')return v;if(typeof v==='string'){var neg=v.includes('-')?-1:1;var cl=v.replace(/[^\d.,]/g,'').replace(/\./g,'').replace(',','.');var n=parseFloat(cl);return isNaN(n)?0:n*neg;}return 0;}
@@ -6505,8 +6587,8 @@ function renderModules(){
   // Dynamic vendor names from range fetch (merged cells), fallback to hardcoded
   var sn=window._socVendorNames||[];
   var mn=window._martVendorNames||[];
-  var defIcons=['📦','🏢','🤝','👩','🧑','💻'];
-  var defIconsM=['📈','💳','💰','📡','',''];
+  var defIcons=['🧸','🦆','🤝','👩','🧑','💻'];
+  var defIconsM=['📱','🏦','💳','📡','',''];
 
   // Sociedades: 6 vendors at offsets 0,5,10,15,20,25 in range query (cols E/F, J/K, O/P, T/U, Y/Z, AD/AE)
   var socVendors=[];
@@ -6786,7 +6868,7 @@ function renderModuleDetails(){
 
     container.innerHTML+=`
       <div class="module-detail">
-        <div class="module-detail-title"><span class="icon">${icons[idx%icons.length]}</span>${mod}</div>
+        <div class="module-detail-title"><span class="icon">${modIcon(mod)}</span>${mod}</div>
         <table class="module-table">
           <thead><tr><th>Mes</th><th>Ganancia U$D</th><th>Ganancia $</th></tr></thead>
           <tbody>${tbodyHTML}</tbody>

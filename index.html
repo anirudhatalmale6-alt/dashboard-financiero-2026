@@ -5211,6 +5211,14 @@ window.refreshCobradasCards=function(){
     if(eun)eun.textContent=fmtUSD(t.uni);
     if(en)en.textContent=t.n+(t.kind==='pend'?' cuotas sin cobrar':' cuotas tildadas');
   }
+  // CASH FLOW del Mes Actual: cuotas cobradas del mes - compromisos de pagos del mes.
+  var cf=document.getElementById('cashFlowMes');
+  if(cf){
+    var cobM=totals.totCobMes?totals.totCobMes.uni:0,compM=parseFloat(cf.getAttribute('data-cfcomp'))||0,cfv=cobM-compM;
+    var cfE=document.getElementById('cashFlowMes_v'),cfC=document.getElementById('cashFlowMes_cob');
+    if(cfE){cfE.textContent=fmtUSD(cfv);cfE.style.color=cfv>=0?'var(--gold)':'var(--red)';}
+    if(cfC)cfC.textContent=fmtUSD(cobM);
+  }
 };
 // El bloque HTML de la tarjeta, igual en las tres secciones.
 function cobradasCardHtml(modKey,from,to,totId,kind,label){
@@ -5477,7 +5485,7 @@ function renderModuleKPIs(){
   var netU=uniU-gasTot,netP=uniP-gasTot*(cotM||0);
   var totRow2=document.createElement('div');
   totRow2.className='kpi-grid';
-  totRow2.style.setProperty('--kpi-n','2');
+  totRow2.style.setProperty('--kpi-n','3');
   totRow2.style.marginTop='-14px';
   totRow2.setAttribute('data-totrow','kpiModulesRow');
   totRow2.appendChild(kpiTile({icon:'gas',label:'Gastos Mensuales',color:'var(--rosa)',value:fmtUSD(gasTot),
@@ -5487,6 +5495,17 @@ function renderModuleKPIs(){
     lines:[{k:'Ganancia unificada',v:fmtUSD(uniU),c:'var(--gold)'},{k:'Menos gastos',v:'-'+fmtUSD(gasTot),c:'var(--rosa)'},
            {k:'En pesos',v:fmtPesos(netP),c:'var(--blue)'}],
     note:'ganancia unificada menos gastos'}));
+  // CASH FLOW del mes = cuotas cobradas del mes (unificadas a U$D) menos los compromisos de
+  // pagos del mes (los ya pagados + los que faltan pagar). Lo cobrado llega despues, cuando
+  // bajan las planillas de cada modulo: refreshCobradasCards() completa el numero.
+  var compTotMes=(compPend||0)+(compPag||0);
+  var cfTile=kpiTile({icon:'cash',label:'Cash Flow',color:'var(--gold)',value:fmtUSD(-compTotMes),idValue:'cashFlowMes_v',
+    lines:[{k:'Cuotas cobradas',v:fmtUSD(0),c:'var(--green)',id:'cashFlowMes_cob'},
+           {k:'Compromisos de pagos',v:'-'+fmtUSD(compTotMes),c:'var(--rosa)'}],
+    note:'todo lo que entra menos todo lo que se paga'});
+  cfTile.setAttribute('data-cfcomp',String(compTotMes));
+  cfTile.id='cashFlowMes';
+  totRow2.appendChild(cfTile);
   container.parentNode.insertBefore(totRow,container.nextSibling);
   container.parentNode.insertBefore(totRow2,totRow.nextSibling);
   if(window.refreshCobradasCards)window.refreshCobradasCards();
@@ -5616,7 +5635,7 @@ var VD_ICONS=(function(){
   // Iconos 3D a color (pedido del cliente: mas grandes, en colores y mas intuitivos).
   function im(f){return '<img class="ic3d" src="ic/'+f+'.png" alt="">';}
   return {gan:im('gan'),gas:im('gas'),neta:im('neta'),inv:im('inv'),cob:im('cob'),cobr:im('cobr'),rec:im('rec'),
-    pend:im('pend'),fact:im('fact'),factok:im('factok'),bal:im('bal'),acum:im('acum')};
+    pend:im('pend'),fact:im('fact'),factok:im('factok'),bal:im('bal'),acum:im('acum'),cash:im('dollar')};
   function sv(b){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'+b+'</svg>';}
   return {
     gan:sv('<polyline points="3 17 9 11 13 15 21 7"/><polyline points="14 7 21 7 21 14"/>'),

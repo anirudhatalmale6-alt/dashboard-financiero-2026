@@ -2188,6 +2188,12 @@ async function loadAllData(){
       var _pc=window._panelControl||{};
       Object.keys(_pc).forEach(function(k){window._vendorInvestments[k]=_pc[k].invUnif;
         if(_pc[k].y27)window._vendorInvestments27[k]=_pc[k].y27.invUnif;});
+      // OSITO: la fila de DASHBOARD MARTIN (='OSITO S.R.L.'!J6/2, J8/2, ...) salta de a 2
+      // filas, pero en la solapa OSITO los meses quedaron en filas seguidas (desde la 20),
+      // asi que traia meses corridos y en Enero 2027 el TOTAL de 2026. Se lee directo de la
+      // solapa: columna INV UNIF USD, primer bloque de meses = 2026, segundo = 2027,
+      // dividido 2 como hace la planilla (la parte de Martin en la sociedad).
+      try{await cargarInvSociedad('OSITO S.R.L.','osito s.r.l',0.5);}catch(e){console.log('Inv OSITO:',e);}
     }catch(e){window._invError=e.message||String(e);}
     // Fetch monthly data from "Cronograma de Inversiones": row 151 (gastos a pagar) and row 189 (compromisos a pagar), cols R-AC = Jan-Dec 2026
     function parseCronoRow(rangeData){
@@ -5321,7 +5327,8 @@ function renderModuleKPIs(){
       +'<div class="vc-gas" style="font-size:12px;font-weight:700;color:var(--rosa)">…</div>'
       +'<div style="font-size:9px;color:var(--text3);letter-spacing:.3px;margin-top:2px">GANANCIA NETA</div>'
       +'<div class="vc-neta" style="font-size:13px;font-weight:700;color:var(--green)">'+fmtUSD(ugv)+'</div>'
-      +'</div>';
+      +'</div>'
+      +'<button type="button" onclick="event.stopPropagation();showTeamDash(\''+String(c.name).replace(/'/g,"\\'")+'\')" style="margin-top:7px;background:transparent;border:1px solid var(--border);border-radius:6px;color:var(--gold);font-size:9px;font-weight:700;letter-spacing:.4px;padding:3px 8px;cursor:pointer">VER DASHBOARD ›</button>';
     colHtml+='</div>';
     // Investment card below
     colHtml+='<div style="background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:7px 8px;text-align:center">';
@@ -5462,6 +5469,9 @@ function _teamVendorList(){
 function renderTeamButtons(){
   var container=document.getElementById('teamButtonsBar');
   if(!container)return;
+  // El cliente pidio sacar la barra "Equipos de Negocios" de la home. A cada dashboard
+  // individual se entra desde la tarjeta del modulo en el Resumen del Mes Actual.
+  container.innerHTML='';container.style.display='none';return;
   var cards=_teamVendorList();
   if(!cards.length){container.innerHTML='';return;}
   var h='<div style="margin-bottom:8px"><span style="font-size:11px;font-weight:700;color:var(--gold);text-transform:uppercase;letter-spacing:1.5px">Equipos de Negocios</span></div>';
@@ -5622,6 +5632,35 @@ function vdCard(o){
 var VD_GASTOS_TAB={'mely':'MELY','osito s.r.l':'OSITO S.R.L.','patito s.a':'PATITO S.A.','gonza':'GONZA',
   'linea 314':'LINEA 314','tino':'TINO','tobias':'TOBIAS'};
 window._vendorGastos=window._vendorGastos||{};
+function cargarInvSociedad(tab,key,factor){
+  return gidsDeSheet(SHEET_ID).then(function(g){
+    var gid=g[tab];if(!gid)throw new Error('sin gid '+tab);
+    return fetch('https://docs.google.com/spreadsheets/d/'+SHEET_ID+'/export?format=csv&gid='+gid+'&t='+Date.now())
+      .then(function(r){return r.ok?r.text():Promise.reject(r.status);});
+  }).then(function(txt){
+    var rows=csvParse(txt),col=-1,lblCol=-1,hdr=-1;
+    for(var r=0;r<rows.length&&col<0;r++){
+      var row=rows[r]||[];
+      for(var c=0;c<row.length;c++){if(String(row[c]||'').trim().toUpperCase()==='INV UNIF USD'){col=c;hdr=r;break;}}
+    }
+    if(col<0)throw new Error('sin columna INV UNIF USD en '+tab);
+    var MES=['ENERO','FEBRERO','MARZO','ABRIL','MAYO','JUNIO','JULIO','AGOSTO','SEPTIEMBRE','OCTUBRE','NOVIEMBRE','DICIEMBRE'];
+    var y26=[0,0,0,0,0,0,0,0,0,0,0,0],y27=[0,0,0,0,0,0,0,0,0,0,0,0],seen26={},seen27={};
+    for(var r2=hdr+1;r2<rows.length;r2++){
+      var rw=rows[r2]||[];var mi=-1;
+      for(var c2=0;c2<Math.min(col,4);c2++){var t=String(rw[c2]||'').trim().toUpperCase();var k=MES.indexOf(t);if(k>=0){mi=k;break;}}
+      if(mi<0)continue;
+      var v=Math.abs(csvNum(String(rw[col]||'')))*factor;
+      if(!seen26[mi]){seen26[mi]=1;y26[mi]=v;}
+      else if(!seen27[mi]){seen27[mi]=1;y27[mi]=v;}
+    }
+    if(!Object.keys(seen26).length)throw new Error('sin meses en '+tab);
+    window._vendorInvestments=window._vendorInvestments||{};
+    window._vendorInvestments27=window._vendorInvestments27||{};
+    window._vendorInvestments[key]=y26;
+    window._vendorInvestments27[key]=y27;
+  });
+}
 function cargarGastosVendedor(key){
   var tab=VD_GASTOS_TAB[key];
   var z=function(){var a=[];for(var i=0;i<24;i++)a.push(0);return a;};

@@ -764,15 +764,14 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);min
 <button class="sidebar-toggle" id="sidebarToggle" onclick="toggleSidebar()" title="Mostrar/ocultar panel">&#9776;</button>
 
 <main class="main">
-  <div class="header" style="flex-direction:column;align-items:center;text-align:center">
-    <div>
-      <h2>Dashboard <em>Financiero</em></h2>
-      <div class="header-sub">Resumen general de ventas, ganancias e inversiones</div>
-    </div>
-    <div style="display:flex;align-items:center;gap:12px;margin-top:8px">
-      <button class="theme-toggle" id="themeToggle" onclick="toggleTheme()" title="Cambiar tema claro/oscuro">&#9790;</button>
-      <div class="header-date" id="headerDate"></div>
-    </div>
+  <!-- Encabezado: solo el titulo y, a su derecha, el boton para cambiar el color del dash.
+       El subtitulo y la fecha de actualizacion se sacaron a pedido del cliente (quedan ocultos
+       porque otras partes del codigo les escriben texto). -->
+  <div class="header" style="flex-direction:row;align-items:center;justify-content:center;gap:16px;text-align:center">
+    <h2 style="margin:0">Dashboard <em>Financiero</em></h2>
+    <button class="theme-toggle" id="themeToggle" onclick="toggleTheme()" title="Cambiar tema claro/oscuro">&#9790;</button>
+    <div class="header-sub" style="display:none">Resumen general de ventas, ganancias e inversiones</div>
+    <div class="header-date" id="headerDate" style="display:none"></div>
   </div>
   <div id="teamButtonsBar" style="text-align:center;margin:16px 0 20px"></div>
   <div id="teamDashView" style="display:none;padding-bottom:40px"></div>

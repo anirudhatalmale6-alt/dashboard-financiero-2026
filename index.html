@@ -5524,9 +5524,9 @@ function renderModuleKPIs(){
   tCF.id='cashFlowMes';
 
   // Orden pedido por el cliente (2026-12-15), de izquierda a derecha:
-  // fila 1: Resta Cobrar, Gastos Mensuales, Cuotas Cobradas, Inversion, Balance Inversion, Recupero
+  // fila 1: Resta Cobrar, Cuotas Cobradas, Gastos Mensuales, Inversion, Balance Inversion, Recupero
   // fila 2: Compromisos de Pagos, Compromisos Cancelados, Ingresos Netos, Cash Flow
-  [tResta,tGas,tCob,tInv,tBal,tRec].forEach(function(t){totRow.appendChild(t);});
+  [tResta,tCob,tGas,tInv,tBal,tRec].forEach(function(t){totRow.appendChild(t);});
   totRow.style.setProperty('--kpi-n','6');
   var totRow2=document.createElement('div');
   totRow2.className='kpi-grid';

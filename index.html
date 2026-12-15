@@ -5480,19 +5480,20 @@ function renderModuleKPIs(){
   // Orden: primero lo que entra (a cobrar, cobrado, recupero), despues lo que sale
   // (inversion, compromisos pendientes y pagados) y al final el balance del mes.
   var pendItems=(_cp&&_cp.compPendItems)?(_cp.compPendItems[mm]||[]):[];
+  // Orden de izquierda a derecha pedido por el cliente (2026-12-15).
   totRow.appendChild(cobradasTotalCard('totRestaMes','Resta Cobrar del Mes','pend'));
-  totRow.appendChild(cobradasTotalCard('totCobMes','Cuotas Cobradas del Mes'));
-  totRow.appendChild(kpiTile({icon:'rec',label:'Recupero de Inversión',color:'var(--purple)',
-    value:fmtUSD(totRecupero),valueColor:kpiColor(totRecupero,'var(--purple)'),note:'acumulado de los módulos'}));
-  totRow.appendChild(kpiTile({icon:'inv',label:'Inversión del Mes',color:'#cbd5e1',value:fmtUSD(totInv),note:'suma de los '+cards.length+' módulos'}));
   totRow.appendChild(kpiTile({icon:'fact',label:'Compromisos de Pagos',color:'var(--rosa)',
     value:fmtUSD(compPend),valueColor:kpiColor(compPend,'var(--rosa)'),
     lines:pendItems.slice(0,4).map(function(it){return {k:it.n,v:fmtUSD(it.v),c:'var(--rosa)',wrap:true};}),
     note:pendItems.length>4?('y '+(pendItems.length-4)+' más'):(pendItems.length?null:'nada pendiente este mes')}));
+  totRow.appendChild(cobradasTotalCard('totCobMes','Cuotas Cobradas del Mes'));
   totRow.appendChild(kpiTile({icon:'factok',label:'Compromisos Cancelados',color:'var(--green)',
     value:fmtUSD(compPag),note:'ya pagado este mes'}));
+  totRow.appendChild(kpiTile({icon:'inv',label:'Inversión del Mes',color:'#cbd5e1',value:fmtUSD(totInv),note:'suma de los '+cards.length+' módulos'}));
   totRow.appendChild(kpiTile({icon:'bal',label:'Balance Inversión Mes',color:'var(--cyan)',value:fmtUSD(0),idValue:'totBalInvMes_v',
     note:'cobrado menos inversión'}));
+  totRow.appendChild(kpiTile({icon:'rec',label:'Recupero de Inversión',color:'var(--purple)',
+    value:fmtUSD(totRecupero),valueColor:kpiColor(totRecupero,'var(--purple)'),note:'acumulado de los módulos'}));
   // Segunda fila: GASTOS MENSUALES (cuadro "GASTOS MENSUALES PARA MANTENER LA EMPRESA" de
   // Cronograma de Inversiones, el que arranca en B123) e INGRESOS NETOS = ganancia
   // unificada del mes menos esos gastos. Es lo mismo que la columna TOTAL NETO de la

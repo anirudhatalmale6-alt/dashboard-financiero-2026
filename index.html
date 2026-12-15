@@ -140,6 +140,12 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);min
 .it-table tbody tr:hover td{background:rgba(212,168,83,.06)!important}
 .it-table tbody tr.it-active td{background:rgba(212,168,83,.08)}
 .it-table .col-usd{color:var(--green)}
+/* Secciones plegables: Resumen General Acumulado y Acumulado Anual Neto */
+.plegado{display:none!important}
+.sec-plegable{cursor:pointer;user-select:none}
+.sec-plegable::after{content:'\25B8  ver';display:inline-block;margin-left:12px;font-family:'DM Sans',sans-serif;font-size:12px;font-weight:600;letter-spacing:.5px;color:var(--gold);border:1px solid var(--border);border-radius:20px;padding:3px 10px;vertical-align:middle}
+.sec-plegable[data-open="1"]::after{content:'\25BE  ocultar'}
+.sec-plegable:hover::after{border-color:var(--gold)}
 .it-table .col-inv{color:#cbd5e1;font-weight:700}
 .it-table thead th.th-inv{color:#cbd5e1}
 .it-table .col-pesos{color:var(--blue)}
@@ -740,7 +746,7 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);min
     <a onclick="document.getElementById('kpiCardsRow').scrollIntoView({behavior:'smooth',block:'start'})"><span class="nav-dot" style="background:var(--gold)"></span>Resumen Ingresos</a>
     <a onclick="document.getElementById('secIngresosTotales').scrollIntoView({behavior:'smooth',block:'start'})"><span class="nav-dot" style="background:var(--gold2)"></span>Ingresos Totales</a>
     <a onclick="document.getElementById('secDetalleIngresos').scrollIntoView({behavior:'smooth',block:'start'})"><span class="nav-dot" style="background:var(--gold)"></span>Detalle Ingresos</a>
-    <a onclick="document.getElementById('secAcumuladoAnual').scrollIntoView({behavior:'smooth',block:'start'})"><span class="nav-dot" style="background:var(--blue)"></span>Acumulado Anual Neto</a>
+    <a onclick="abrirPlegable('acumBody');document.getElementById('secAcumuladoAnual').scrollIntoView({behavior:'smooth',block:'start'})"><span class="nav-dot" style="background:var(--blue)"></span>Acumulado Anual Neto</a>
     <a onclick="document.getElementById('secGraficosIngresos').scrollIntoView({behavior:'smooth',block:'start'})"><span class="nav-dot" style="background:var(--gold)"></span>Gráficos Mensuales</a>
     <a onclick="document.getElementById('secModulos').scrollIntoView({behavior:'smooth',block:'start'})"><span class="nav-dot" style="background:var(--purple)"></span>Módulos de Negocio</a>
     <a onclick="document.getElementById('secRanking').scrollIntoView({behavior:'smooth',block:'start'})"><span class="nav-dot" style="background:var(--green)"></span>Ranking Ingresos</a>
@@ -826,27 +832,30 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);min
   </div>
   <div id="kpiAnioRow" style="display:flex;gap:8px;flex-wrap:nowrap;margin-bottom:28px;overflow-x:auto;padding-bottom:4px"></div>
 
-  <h2 class="section-title" style="margin-bottom:20px" id="secResumenHistorico"><span class="dot" style="background:var(--green)"></span>Resumen General <em>Acumulado 25/26/27</em></h2>
+  <h2 class="section-title sec-plegable" style="margin-bottom:20px" id="secResumenHistorico" data-open="0" onclick="togglePlegable('histBody',this)" title="Clic para ver u ocultar"><span class="dot" style="background:var(--green)"></span>Resumen General <em>Acumulado 25/26/27</em></h2>
+  <!-- Seccion plegable (pedido del cliente): arranca cerrada y se abre con clic en el titulo -->
+  <div id="histBody" class="plegado">
   <div id="kpiHistoricoCardsRow" style="display:flex;gap:24px;align-items:stretch;margin-bottom:18px;max-width:700px;margin-left:auto;margin-right:auto;justify-content:center">
     <div id="kpiHistoricoLeft" style="display:flex;flex-direction:column;align-items:center;justify-content:center;flex:1;max-width:320px;background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:24px 20px;text-align:center"></div>
     <div id="kpiHistoricoRight" style="display:flex;flex-direction:column;align-items:center;justify-content:center;flex:1;max-width:320px;background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:24px 20px;text-align:center"></div>
   </div>
   <div id="kpiHistoricoRow" style="display:flex;gap:8px;flex-wrap:nowrap;margin-bottom:28px;overflow-x:auto;padding-bottom:4px"></div>
+  </div>
 
   <div class="kpis" id="kpis" style="display:none"></div>
 
   <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:18px">
-    <h2 class="section-title" id="secAcumuladoAnual" style="margin-bottom:0;margin-top:72px"><span class="dot" style="background:var(--blue)"></span>Acumulado <em>Anual Neto</em></h2>
-    <div id="yearToggleAcum" style="display:flex;gap:6px">
+    <h2 class="section-title sec-plegable" id="secAcumuladoAnual" style="margin-bottom:0;margin-top:24px" data-open="0" onclick="togglePlegable('acumBody',this)" title="Clic para ver u ocultar"><span class="dot" style="background:var(--blue)"></span>Acumulado <em>Anual Neto</em></h2>
+    <div id="yearToggleAcum" class="plegado" style="display:flex;gap:6px">
       <button class="cm-btn active" data-year="2026" onclick="setYearFilterAcum('2026')" style="font-size:11px;padding:5px 14px;border-radius:8px;border:1px solid var(--border);background:var(--gold);color:#1a1b2e;font-weight:700;cursor:pointer;transition:all .2s">Año 2026</button>
       <button class="cm-btn" data-year="2027" onclick="setYearFilterAcum('2027')" style="font-size:11px;padding:5px 14px;border-radius:8px;border:1px solid var(--border);background:transparent;color:var(--text2);font-weight:600;cursor:pointer;transition:all .2s">Año 2027</button>
       <button class="cm-btn" data-year="all" onclick="setYearFilterAcum('all')" style="font-size:11px;padding:5px 14px;border-radius:8px;border:1px solid var(--border);background:transparent;color:var(--text2);font-weight:600;cursor:pointer;transition:all .2s">2026 + 2027</button>
     </div>
   </div>
-  <div class="acum-cards" id="acumCards"></div>
+  <div id="acumBody" class="plegado"><div class="acum-cards" id="acumCards"></div></div>
 
   <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:18px">
-    <h2 class="section-title" id="secDetalleIngresos" style="margin-bottom:0;margin-top:0"><span class="dot" style="background:var(--gold)"></span>Detalle <em>Ingresos Mensuales</em></h2>
+    <h2 class="section-title" id="secDetalleIngresos" style="margin-bottom:0;margin-top:32px"><span class="dot" style="background:var(--gold)"></span>Detalle <em>Ingresos Mensuales</em></h2>
     <div id="yearToggleDetalle" style="display:flex;gap:6px">
       <button class="cm-btn active" data-year="2026" onclick="setYearFilterDetalle('2026')" style="font-size:11px;padding:5px 14px;border-radius:8px;border:1px solid var(--border);background:var(--gold);color:#1a1b2e;font-weight:700;cursor:pointer;transition:all .2s">Año 2026</button>
       <button class="cm-btn" data-year="2027" onclick="setYearFilterDetalle('2027')" style="font-size:11px;padding:5px 14px;border-radius:8px;border:1px solid var(--border);background:transparent;color:var(--text2);font-weight:600;cursor:pointer;transition:all .2s">Año 2027</button>
@@ -4658,6 +4667,18 @@ function toggleCompactRankingLayout(){
   }
 }
 
+// Secciones plegables (Resumen General Acumulado y Acumulado Anual Neto): cerradas al entrar,
+// se abren o cierran con clic en el titulo.
+var PLEG_EXTRA={acumBody:['yearToggleAcum']};
+var PLEG_TITULO={histBody:'secResumenHistorico',acumBody:'secAcumuladoAnual'};
+function setPlegable(id,abrir){
+  var b=document.getElementById(id);if(!b)return;
+  b.classList.toggle('plegado',!abrir);
+  (PLEG_EXTRA[id]||[]).forEach(function(x){var e=document.getElementById(x);if(e)e.classList.toggle('plegado',!abrir);});
+  var t=document.getElementById(PLEG_TITULO[id]);if(t)t.setAttribute('data-open',abrir?'1':'0');
+}
+function togglePlegable(id){var b=document.getElementById(id);if(b)setPlegable(id,b.classList.contains('plegado'));}
+function abrirPlegable(id){setPlegable(id,true);}
 // Mes elegido en "Resumen General del Mes Actual": 0..11 = Enero..Diciembre 2026,
 // 12..23 = Enero..Diciembre 2027.
 function mesSel(idx){return {y:idx>=12?2027:2026,m:idx%12};}

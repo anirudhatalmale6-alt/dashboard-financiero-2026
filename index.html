@@ -140,6 +140,8 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);min
 .it-table tbody tr:hover td{background:rgba(212,168,83,.06)!important}
 .it-table tbody tr.it-active td{background:rgba(212,168,83,.08)}
 .it-table .col-usd{color:var(--green)}
+.it-table .col-inv{color:#cbd5e1;font-weight:700}
+.it-table thead th.th-inv{color:#cbd5e1}
 .it-table .col-pesos{color:var(--blue)}
 .it-table .col-cotiz{color:var(--text2)}
 .it-table .col-uni-pesos{color:var(--blue);font-size:14px;font-weight:700}
@@ -2271,6 +2273,7 @@ async function loadAllData(){
       // solapa: columna INV UNIF USD, primer bloque de meses = 2026, segundo = 2027,
       // dividido 2 como hace la planilla (la parte de Martin en la sociedad).
       try{await cargarInvSociedad('OSITO S.R.L.','osito s.r.l',0.5);}catch(e){console.log('Inv OSITO:',e);}
+      try{renderIngresosTotales();}catch(e){}
     }catch(e){window._invError=e.message||String(e);}
     // Fetch monthly data from "Cronograma de Inversiones": row 151 (gastos a pagar) and row 189 (compromisos a pagar), cols R-AC = Jan-Dec 2026
     function parseCronoRow(rangeData){
@@ -4236,12 +4239,27 @@ function renderIngresosTotales(){
   let tbody='';
   let totUSD=0,totPesos=0,totUniP=0,totUniU=0,totGastos=0,totFP=0,totFU=0;
   var curMonth=new Date().getMonth();
+  // INVERSION TOTAL del mes (una sola columna, pedido del cliente): suma de la inversion de
+  // todos los modulos, la misma que la tarjeta "Inversión del Mes" del Resumen del Mes Actual.
+  // En 2027 no suma PATITO ni GONZA (ocultos ese año).
+  var INV_KEYS=['tecno','inversiones','creditos','linea 314','osito s.r.l','patito s.a','gonza','mely'];
+  function invMes(label,mi){
+    var src=label==='2027'?window._vendorInvestments27:window._vendorInvestments,t=0;
+    if(!src)return 0;
+    INV_KEYS.forEach(function(k){
+      if(isExcluded(k))return;
+      if(label==='2027'&&ocultoEn2027(k))return;
+      var a=src[k];if(a)t+=(a[mi]||0);
+    });
+    return t;
+  }
+  var totInv=0;
 
   yearBlocks.forEach(function(blk,bi){
     if(yearFilter==='all'&&bi>0){
-      tbody+=`<tr style="height:6px;background:transparent"><td colspan="9"></td></tr>`;
+      tbody+=`<tr style="height:6px;background:transparent"><td colspan="10"></td></tr>`;
     }
-    var yrTotU=0,yrTotP=0,yrUniP=0,yrUniU=0,yrGas=0,yrFP=0,yrFU=0;
+    var yrTotU=0,yrTotP=0,yrUniP=0,yrUniU=0,yrGas=0,yrFP=0,yrFU=0,yrInv=0;
     for(var mi=0;mi<12;mi++){
       var row=dashRaw[blk.start+mi];
       if(!row)continue;
@@ -4261,8 +4279,10 @@ function renderIngresosTotales(){
         <td class="col-gastos">${fU(gastos)}</td>
         <td class="col-final-pesos">${fP(finalPesos)}</td>
         <td class="col-final-usd">${fU(finalUSD)}</td>
+        <td class="col-inv">${(function(){var v=invMes(blk.label,mi);yrInv+=v;return fU(v);})()}</td>
       </tr>`;
     }
+    totInv+=yrInv;
     var tRow=dashRaw[blk.total];
     if(tRow){yrTotP=pv(tRow[5])||yrTotP;yrUniP=pv(tRow[7])||yrUniP;yrUniU=pv(tRow[8])||yrUniU;yrGas=pv(tRow[9])||yrGas;yrFP=pv(tRow[10])||yrFP;yrFU=pv(tRow[11])||yrFU;}
     totUSD+=yrTotU;totPesos+=yrTotP;totUniP+=yrUniP;totUniU+=yrUniU;totGastos+=yrGas;totFP+=yrFP;totFU+=yrFU;
@@ -4272,6 +4292,7 @@ function renderIngresosTotales(){
         <td class="col-usd">${fU(yrTotU)}</td><td class="col-pesos">${fP(yrTotP)}</td><td></td>
         <td class="col-uni-pesos">${fP(yrUniP)}</td><td class="col-uni-usd">${fU(yrUniU)}</td>
         <td class="col-gastos">${fU(yrGas)}</td><td class="col-final-pesos">${fP(yrFP)}</td><td class="col-final-usd">${fU(yrFU)}</td>
+        <td class="col-inv">${fU(yrInv)}</td>
       </tr>`;
     }
   });
@@ -4288,6 +4309,7 @@ function renderIngresosTotales(){
       <th>Gastos</th>
       <th>Total Neto $</th>
       <th>Total Neto U$D</th>
+      <th class="th-inv" title="Suma de la inversión de todos los módulos en el mes (U$D unificado)">Inversión Total</th>
     </tr></thead>
     <tbody>${tbody}</tbody>
     <tfoot><tr>
@@ -4300,6 +4322,7 @@ function renderIngresosTotales(){
       <td class="col-gastos">${fU(totGastos)}</td>
       <td class="col-final-pesos">${fP(totFP)}</td>
       <td class="col-final-usd">${fU(totFU)}</td>
+      <td class="col-inv">${fU(totInv)}</td>
     </tr></tfoot>`;
 }
 

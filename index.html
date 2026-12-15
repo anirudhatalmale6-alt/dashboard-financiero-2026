@@ -5866,6 +5866,7 @@ function ponerBalanceEnDashboard(name){
   cl.removeAttribute('data-zoomed');
   cl.style.cursor='default';cl.style.transform='';cl.style.zIndex='';cl.style.borderColor='';
   slot.innerHTML='';slot.appendChild(cl);
+  fillBalGastos(slot);
 }
 function renderTeamDashboard(name){
   var container=document.getElementById('teamDashView');
@@ -6892,6 +6893,26 @@ function renderModules(){
       {label:'En Dólares',val:cajaU,color:'var(--green)',fmt:fmtUSD}
     ])+'</div>';
 
+    // Fila 4: GASTOS del modulo (cuadro GASTOS MENSUALES de su solapa) y GANANCIA NETA.
+    // Los importes llegan aparte (fillBalGastos), por eso van con una clase para completar.
+    function kpiSlot(title,items){
+      var h='<div style="font-size:9px;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:.6px;margin-bottom:8px">'+title+'</div>';
+      items.forEach(function(it,idx){
+        h+='<div style="display:flex;justify-content:space-between;align-items:baseline;padding:3px 0'+(idx<items.length-1?';border-bottom:1px solid rgba(255,255,255,.06)':'')+'">';
+        h+='<span style="font-size:9px;font-weight:500;color:var(--text3);letter-spacing:.3px">'+it.label+'</span>';
+        h+='<span class="'+it.cls+'" style="font-family:\'IBM Plex Mono\',monospace;font-size:11px;font-weight:700;color:'+it.color+';letter-spacing:-.2px">…</span>';
+        h+='</div>';
+      });
+      return h;
+    }
+    var kcG='padding:12px 10px;text-align:left;display:flex;flex-direction:column;justify-content:center;border-top:1px solid rgba(255,255,255,.08)';
+    kpiHTML+='<div style="'+kcG+';border-right:1px solid rgba(255,255,255,.08)">'+kpiSlot('Gastos Mes Actual',[
+      {label:'En Pesos',cls:'bg-k-gmp',color:'var(--blue)'},{label:'En Dólares',cls:'bg-k-gmu',color:'var(--green)'},{label:'Unif U$D',cls:'bg-k-gmx',color:'#fb923c'}])+'</div>';
+    kpiHTML+='<div style="'+kcG+';border-right:1px solid rgba(255,255,255,.08)">'+kpiSlot('Gastos 2026',[
+      {label:'En Pesos',cls:'bg-k-gap',color:'var(--blue)'},{label:'En Dólares',cls:'bg-k-gau',color:'var(--green)'},{label:'Unif U$D',cls:'bg-k-gax',color:'#fb923c'}])+'</div>';
+    kpiHTML+='<div style="'+kcG+'">'+kpiSlot('Ganancia Neta',[
+      {label:'Mes actual U$D',cls:'bg-k-nm',color:'var(--green)'},{label:'2026 U$D',cls:'bg-k-na',color:'var(--green)'}])+'</div>';
+
     kpiHTML+='</div>';
 
     // Monthly detail table with investment + ganancia USD + ganancia $ + ganancia unificada U$D
@@ -6902,18 +6923,20 @@ function renderModules(){
       var unif=usd+(pes/monthCotiz[mi]);
       unif=Math.round(unif*100)/100;
       dtU+=usd;dtP+=pes;dtInv+=inv;dtUnif+=unif;
-      tbodyHTML+='<tr><td>'+meses[mi]+'</td><td style="color:var(--rosa)">'+(inv?fmtUSD(inv):'U$D 0')+'</td><td style="color:var(--green)">'+fmtUSD(usd)+'</td><td style="color:var(--blue)">'+fmtPesos(pes)+'</td><td style="color:var(--gold)">'+fmtUSD(Math.round(unif))+'</td></tr>';
+      tbodyHTML+='<tr><td>'+meses[mi]+'</td><td style="color:var(--rosa)">'+(inv?fmtUSD(inv):'U$D 0')+'</td><td style="color:var(--green)">'+fmtUSD(usd)+'</td><td style="color:var(--blue)">'+fmtPesos(pes)+'</td><td style="color:var(--gold)">'+fmtUSD(Math.round(unif))+'</td>'
+        +'<td class="bg-gas" data-mi="'+mi+'" style="color:#fb923c">…</td><td class="bg-neta" data-mi="'+mi+'" data-unif="'+unif+'" style="color:var(--green)">…</td></tr>';
     }
-    tbodyHTML+='<tr class="total-row"><td>TOTAL</td><td style="color:var(--rosa)">'+fmtUSD(dtInv)+'</td><td style="color:var(--green)">'+fmtUSD(dtU)+'</td><td style="color:var(--blue)">'+fmtPesos(dtP)+'</td><td style="color:var(--gold)">'+fmtUSD(Math.round(dtUnif))+'</td></tr>';
+    tbodyHTML+='<tr class="total-row"><td>TOTAL</td><td style="color:var(--rosa)">'+fmtUSD(dtInv)+'</td><td style="color:var(--green)">'+fmtUSD(dtU)+'</td><td style="color:var(--blue)">'+fmtPesos(dtP)+'</td><td style="color:var(--gold)">'+fmtUSD(Math.round(dtUnif))+'</td>'
+      +'<td class="bg-gas-tot" style="color:#fb923c">…</td><td class="bg-neta-tot" data-unif="'+dtUnif+'" style="color:var(--green)">…</td></tr>';
 
     var cardId='bal_'+v.name.replace(/[^a-zA-Z0-9]/g,'_');
     container.innerHTML+=`
-      <div id="${cardId}" class="module-card" style="display:flex;flex-direction:column;padding:0;overflow:hidden;cursor:pointer;transition:transform .3s" onclick="toggleBalCard('${cardId}')">
+      <div id="${cardId}" class="module-card" data-balgas="${vnNorm}" data-balmes="${curMi}" style="display:flex;flex-direction:column;padding:0;overflow:hidden;cursor:pointer;transition:transform .3s" onclick="toggleBalCard('${cardId}')">
         <div class="module-name" style="padding:16px 20px;margin-bottom:0;border-bottom:1px solid var(--border)"><span class="icon">${v.icon}</span>${v.name}</div>
         <div style="margin:0">${kpiHTML}</div>
         <div style="padding:0">
           <table class="module-table" style="margin-top:0;border-radius:0">
-            <thead><tr><th>Mes</th><th style="color:var(--rosa)">Inversión</th><th>Ganancia U$D</th><th>Ganancia $</th><th style="color:var(--gold)">Unif U$D</th></tr></thead>
+            <thead><tr><th>Mes</th><th style="color:var(--rosa)">Inversión</th><th>Ganancia U$D</th><th>Ganancia $</th><th style="color:var(--gold)">Unif U$D</th><th style="color:#fb923c">Gastos</th><th style="color:var(--green)">Neta U$D</th></tr></thead>
             <tbody>${tbodyHTML}</tbody>
           </table>
         </div>
@@ -6924,6 +6947,42 @@ function renderModules(){
   socVendors.forEach(function(v){buildCard(v,sB,socMonStart);});
   // Martin
   martVendors.forEach(function(v){buildCard(v,mB,martMonStart);});
+  fillBalGastos(container);
+}
+// Completa GASTOS y GANANCIA NETA en las tarjetas de Balance Anual (home y dashboard individual).
+// Gastos = cuadro GASTOS MENSUALES de la solapa del modulo (cargarGastosVendedor), pasados a U$D
+// con la cotizacion de cada mes. Neta = ganancia unificada del mes - gastos del mes.
+function fillBalGastos(root){
+  root=root||document;
+  var rates=cobRates();
+  [].slice.call(root.querySelectorAll('[data-balgas]')).forEach(function(card){
+    var key=card.getAttribute('data-balgas'),curMi=+card.getAttribute('data-balmes')||0;
+    var GS=window._vendorGastos[key];
+    if(VD_GASTOS_TAB[key]&&(!GS||GS.loading)){
+      cargarGastosVendedor(key).then(function(){fillBalGastos(document);});
+    }
+    var gp=[],gu=[],gx=[];
+    for(var mi=0;mi<12;mi++){
+      var pp=GS&&GS.pesos?(GS.pesos[mi]||0):0,uu=GS&&GS.usd?(GS.usd[mi]||0):0,ab=cobAbs(2026,mi);
+      gp.push(pp);gu.push(uu);gx.push(uu+(rates[ab]?pp/rates[ab]:0));
+    }
+    function sum(a){return a.reduce(function(x,y){return x+y;},0);}
+    function put(cls,txt,col){var e=card.querySelector('.'+cls);if(e){e.textContent=txt;if(col)e.style.color=col;}}
+    var netaTot=0;
+    [].slice.call(card.querySelectorAll('.bg-gas')).forEach(function(td){var mi=+td.getAttribute('data-mi');td.textContent=gx[mi]?'-'+fmtUSD(gx[mi]):fmtUSD(0);});
+    [].slice.call(card.querySelectorAll('.bg-neta')).forEach(function(td){var mi=+td.getAttribute('data-mi');var n=(parseFloat(td.getAttribute('data-unif'))||0)-gx[mi];
+      td.textContent=fmtUSD(Math.round(n));td.style.color=n<0?'var(--red)':'var(--green)';});
+    var tg=card.querySelector('.bg-gas-tot');if(tg)tg.textContent=sum(gx)?'-'+fmtUSD(sum(gx)):fmtUSD(0);
+    var tn=card.querySelector('.bg-neta-tot');if(tn){netaTot=(parseFloat(tn.getAttribute('data-unif'))||0)-sum(gx);tn.textContent=fmtUSD(Math.round(netaTot));tn.style.color=netaTot<0?'var(--red)':'var(--green)';}
+    put('bg-k-gmp',fmtPesos(gp[curMi]));put('bg-k-gmu',fmtUSD(gu[curMi]));put('bg-k-gmx',fmtUSD(gx[curMi]));
+    put('bg-k-gap',fmtPesos(sum(gp)));put('bg-k-gau',fmtUSD(sum(gu)));put('bg-k-gax',fmtUSD(sum(gx)));
+    var nmTd=card.querySelector('.bg-neta[data-mi="'+curMi+'"]');
+    var nm=nmTd?(parseFloat(nmTd.getAttribute('data-unif'))||0)-gx[curMi]:0;
+    put('bg-k-nm',fmtUSD(Math.round(nm)),nm<0?'var(--red)':'var(--green)');
+    put('bg-k-na',fmtUSD(Math.round(netaTot)),netaTot<0?'var(--red)':'var(--green)');
+    var tip=VD_GASTOS_TAB[key]?(GS&&GS.found?'Gastos del cuadro GASTOS MENSUALES de la solapa '+VD_GASTOS_TAB[key]:'La solapa '+VD_GASTOS_TAB[key]+' todavía no tiene cuadro GASTOS MENSUALES'):'Este módulo no tiene cuadro de gastos';
+    card.setAttribute('title',tip);
+  });
 }
 
 function renderModuleDetails(){

@@ -5480,24 +5480,9 @@ function renderModuleKPIs(){
   // Orden: primero lo que entra (a cobrar, cobrado, recupero), despues lo que sale
   // (inversion, compromisos pendientes y pagados) y al final el balance del mes.
   var pendItems=(_cp&&_cp.compPendItems)?(_cp.compPendItems[mm]||[]):[];
-  // Orden de izquierda a derecha pedido por el cliente (2026-12-15).
-  totRow.appendChild(cobradasTotalCard('totRestaMes','Resta Cobrar del Mes','pend'));
-  totRow.appendChild(kpiTile({icon:'fact',label:'Compromisos de Pagos',color:'var(--rosa)',
-    value:fmtUSD(compPend),valueColor:kpiColor(compPend,'var(--rosa)'),
-    lines:pendItems.slice(0,4).map(function(it){return {k:it.n,v:fmtUSD(it.v),c:'var(--rosa)',wrap:true};}),
-    note:pendItems.length>4?('y '+(pendItems.length-4)+' más'):(pendItems.length?null:'nada pendiente este mes')}));
-  totRow.appendChild(cobradasTotalCard('totCobMes','Cuotas Cobradas del Mes'));
-  totRow.appendChild(kpiTile({icon:'factok',label:'Compromisos Cancelados',color:'var(--green)',
-    value:fmtUSD(compPag),note:'ya pagado este mes'}));
-  totRow.appendChild(kpiTile({icon:'inv',label:'Inversión del Mes',color:'#cbd5e1',value:fmtUSD(totInv),note:'suma de los '+cards.length+' módulos'}));
-  totRow.appendChild(kpiTile({icon:'bal',label:'Balance Inversión Mes',color:'var(--cyan)',value:fmtUSD(0),idValue:'totBalInvMes_v',
-    note:'cobrado menos inversión'}));
-  totRow.appendChild(kpiTile({icon:'rec',label:'Recupero de Inversión',color:'var(--purple)',
-    value:fmtUSD(totRecupero),valueColor:kpiColor(totRecupero,'var(--purple)'),note:'acumulado de los módulos'}));
-  // Segunda fila: GASTOS MENSUALES (cuadro "GASTOS MENSUALES PARA MANTENER LA EMPRESA" de
-  // Cronograma de Inversiones, el que arranca en B123) e INGRESOS NETOS = ganancia
-  // unificada del mes menos esos gastos. Es lo mismo que la columna TOTAL NETO de la
-  // tabla Ingresos Generales de DASHBOARD MARTIN, y se usa para controlarlo.
+  // Datos de GASTOS MENSUALES (cuadro "GASTOS MENSUALES PARA MANTENER LA EMPRESA" de
+  // Cronograma de Inversiones) e INGRESOS NETOS = ganancia unificada del mes menos esos gastos
+  // (igual a la columna TOTAL NETO de Ingresos Generales).
   var _cpG=window._cronoPagarCSV||null;
   if(yy===2027)_cpG=_cpG&&_cpG.y27?_cpG.y27:null;
   var gasTot=_cpG&&_cpG.gastos?(_cpG.gastos[mm]||0):((yy===2026&&cronGastosAPagar&&cronGastosAPagar[cmIdx])||0);
@@ -5506,29 +5491,49 @@ function renderModuleKPIs(){
   var _tr=mesTopRow(cmIdx);
   var uniP=dashNum(_tr,7),uniU=dashNum(_tr,8),cotM=dashNum(_tr,6);
   var netU=uniU-gasTot,netP=uniP-gasTot*(cotM||0);
-  var totRow2=document.createElement('div');
-  totRow2.className='kpi-grid';
-  totRow2.style.setProperty('--kpi-n','3');
-  totRow2.style.marginTop='-14px';
-  totRow2.setAttribute('data-totrow','kpiModulesRow');
-  totRow2.appendChild(kpiTile({icon:'gas',label:'Gastos Mensuales',color:'var(--rosa)',value:fmtUSD(gasTot),
-    lines:[{k:'Ya pagado',v:fmtUSD(gasPag),c:'var(--green)'},{k:'Falta pagar',v:fmtUSD(gasPend),c:'var(--rosa)'}],
-    note:'gastos para mantener la empresa'}));
-  totRow2.appendChild(kpiTile({icon:'neta',label:'Ingresos Netos',color:'var(--green)',value:fmtUSD(netU),valueColor:kpiColor(netU,'var(--green)'),
-    lines:[{k:'Ganancia unificada',v:fmtUSD(uniU),c:'var(--gold)'},{k:'Menos gastos',v:'-'+fmtUSD(gasTot),c:'var(--rosa)'},
-           {k:'En pesos',v:fmtPesos(netP),c:'var(--blue)'}],
-    note:'ganancia unificada menos gastos'}));
   // CASH FLOW del mes = cuotas cobradas del mes (unificadas a U$D) menos los compromisos de
   // pagos del mes (los ya pagados + los que faltan pagar). Lo cobrado llega despues, cuando
   // bajan las planillas de cada modulo: refreshCobradasCards() completa el numero.
   var compTotMes=(compPend||0)+(compPag||0);
-  var cfTile=kpiTile({icon:'cash',label:'Cash Flow',color:'var(--gold)',value:fmtUSD(-compTotMes),idValue:'cashFlowMes_v',
+
+  var tResta=cobradasTotalCard('totRestaMes','Resta Cobrar del Mes','pend');
+  var tCob=cobradasTotalCard('totCobMes','Cuotas Cobradas del Mes');
+  var tComp=kpiTile({icon:'fact',label:'Compromisos de Pagos',color:'var(--rosa)',
+    value:fmtUSD(compPend),valueColor:kpiColor(compPend,'var(--rosa)'),
+    lines:pendItems.slice(0,4).map(function(it){return {k:it.n,v:fmtUSD(it.v),c:'var(--rosa)',wrap:true};}),
+    note:pendItems.length>4?('y '+(pendItems.length-4)+' más'):(pendItems.length?null:'nada pendiente este mes')});
+  var tCanc=kpiTile({icon:'factok',label:'Compromisos Cancelados',color:'var(--green)',
+    value:fmtUSD(compPag),note:'ya pagado este mes'});
+  var tInv=kpiTile({icon:'inv',label:'Inversión del Mes',color:'#cbd5e1',value:fmtUSD(totInv),note:'suma de los '+cards.length+' módulos'});
+  var tBal=kpiTile({icon:'bal',label:'Balance Inversión Mes',color:'var(--cyan)',value:fmtUSD(0),idValue:'totBalInvMes_v',
+    note:'cobrado menos inversión'});
+  var tRec=kpiTile({icon:'rec',label:'Recupero de Inversión',color:'var(--purple)',
+    value:fmtUSD(totRecupero),valueColor:kpiColor(totRecupero,'var(--purple)'),note:'acumulado de los módulos'});
+  var tGas=kpiTile({icon:'gas',label:'Gastos Mensuales',color:'var(--rosa)',value:fmtUSD(gasTot),
+    lines:[{k:'Ya pagado',v:fmtUSD(gasPag),c:'var(--green)'},{k:'Falta pagar',v:fmtUSD(gasPend),c:'var(--rosa)'}],
+    note:'gastos para mantener la empresa'});
+  var tNet=kpiTile({icon:'neta',label:'Ingresos Netos',color:'var(--green)',value:fmtUSD(netU),valueColor:kpiColor(netU,'var(--green)'),
+    lines:[{k:'Ganancia unificada',v:fmtUSD(uniU),c:'var(--gold)'},{k:'Menos gastos',v:'-'+fmtUSD(gasTot),c:'var(--rosa)'},
+           {k:'En pesos',v:fmtPesos(netP),c:'var(--blue)'}],
+    note:'ganancia unificada menos gastos'});
+  var tCF=kpiTile({icon:'cash',label:'Cash Flow',color:'var(--gold)',value:fmtUSD(-compTotMes),idValue:'cashFlowMes_v',
     lines:[{k:'Cuotas cobradas',v:fmtUSD(0),c:'var(--green)',id:'cashFlowMes_cob'},
            {k:'Compromisos de pagos',v:'-'+fmtUSD(compTotMes),c:'var(--rosa)'}],
     note:'todo lo que entra menos todo lo que se paga'});
-  cfTile.setAttribute('data-cfcomp',String(compTotMes));
-  cfTile.id='cashFlowMes';
-  totRow2.appendChild(cfTile);
+  tCF.setAttribute('data-cfcomp',String(compTotMes));
+  tCF.id='cashFlowMes';
+
+  // Orden pedido por el cliente (2026-12-15), de izquierda a derecha:
+  // fila 1: Resta Cobrar, Gastos Mensuales, Cuotas Cobradas, Inversion, Balance Inversion, Recupero
+  // fila 2: Compromisos de Pagos, Compromisos Cancelados, Ingresos Netos, Cash Flow
+  [tResta,tGas,tCob,tInv,tBal,tRec].forEach(function(t){totRow.appendChild(t);});
+  totRow.style.setProperty('--kpi-n','6');
+  var totRow2=document.createElement('div');
+  totRow2.className='kpi-grid';
+  totRow2.style.setProperty('--kpi-n','4');
+  totRow2.style.marginTop='-14px';
+  totRow2.setAttribute('data-totrow','kpiModulesRow');
+  [tComp,tCanc,tNet,tCF].forEach(function(t){totRow2.appendChild(t);});
   container.parentNode.insertBefore(totRow,container.nextSibling);
   container.parentNode.insertBefore(totRow2,totRow.nextSibling);
   if(window.refreshCobradasCards)window.refreshCobradasCards();

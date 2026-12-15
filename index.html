@@ -142,6 +142,8 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);min
 .it-table .col-usd{color:var(--green)}
 /* Secciones plegables: Resumen General Acumulado y Acumulado Anual Neto */
 .plegado{display:none!important}
+.vd-bal-slot{max-width:760px;margin:0 auto}
+.vd-bal-slot .module-card{width:100%}
 .sec-plegable{cursor:pointer;user-select:none}
 .sec-plegable::after{content:'\25B8  ver';display:inline-block;margin-left:12px;font-family:'DM Sans',sans-serif;font-size:12px;font-weight:600;letter-spacing:.5px;color:var(--gold);border:1px solid var(--border);border-radius:20px;padding:3px 10px;vertical-align:middle}
 .sec-plegable[data-open="1"]::after{content:'\25BE  ocultar'}
@@ -748,7 +750,7 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);min
     <a onclick="document.getElementById('secDetalleIngresos').scrollIntoView({behavior:'smooth',block:'start'})"><span class="nav-dot" style="background:var(--gold)"></span>Detalle Ingresos</a>
     <a onclick="abrirPlegable('acumBody');document.getElementById('secAcumuladoAnual').scrollIntoView({behavior:'smooth',block:'start'})"><span class="nav-dot" style="background:var(--blue)"></span>Acumulado Anual Neto</a>
     <a onclick="document.getElementById('secGraficosIngresos').scrollIntoView({behavior:'smooth',block:'start'})"><span class="nav-dot" style="background:var(--gold)"></span>Gráficos Mensuales</a>
-    <a onclick="document.getElementById('secModulos').scrollIntoView({behavior:'smooth',block:'start'})"><span class="nav-dot" style="background:var(--purple)"></span>Módulos de Negocio</a>
+    <a onclick="abrirPlegable('modBody');document.getElementById('secModulos').scrollIntoView({behavior:'smooth',block:'start'})"><span class="nav-dot" style="background:var(--purple)"></span>Módulos de Negocio</a>
     <a onclick="document.getElementById('secRanking').scrollIntoView({behavior:'smooth',block:'start'})"><span class="nav-dot" style="background:var(--green)"></span>Ranking Ingresos</a>
     <a onclick="document.getElementById('secGastosInv').scrollIntoView({behavior:'smooth',block:'start'})"><span class="nav-dot" style="background:var(--red)"></span>Gastos / Compromisos</a>
     <a onclick="document.getElementById('secInvBalance').scrollIntoView({behavior:'smooth',block:'start'})"><span class="nav-dot" style="background:var(--green)"></span>Balance Inversión</a>
@@ -879,8 +881,8 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);min
 
   <div id="secGraficos" style="display:none"></div>
 
-  <h3 class="section-title" id="secModulos">Módulos de <em>Negocio</em> / Balance Anual</h3>
-  <div class="modules" id="modules"></div>
+  <h3 class="section-title sec-plegable" id="secModulos" data-open="0" onclick="togglePlegable('modBody',this)" title="Clic para ver u ocultar">Módulos de <em>Negocio</em> / Balance Anual</h3>
+  <div id="modBody" class="plegado"><div class="modules" id="modules"></div></div>
 
   <h3 class="section-title" id="secRanking">Ranking de <em>Ingresos</em></h3>
   <div class="rankings" id="rankings" style="grid-template-columns:1fr 1fr 1fr">
@@ -1230,6 +1232,7 @@ function secIconFor(el){
   var t=(el.textContent||'').toLowerCase();
   if(t.indexOf('mes actual')>=0||/^mes\b/.test(t.trim()))return 'tearcal';
   if(t.indexOf('balance acumulado')>=0)return 'bal';
+  if(t.indexOf('balance anual')>=0)return 'office';
   if(t.indexOf('detalle mensual')>=0)return 'acum';
   if(/^año\s/.test(t.trim()))return 'calendar';
   return null;
@@ -4670,7 +4673,7 @@ function toggleCompactRankingLayout(){
 // Secciones plegables (Resumen General Acumulado y Acumulado Anual Neto): cerradas al entrar,
 // se abren o cierran con clic en el titulo.
 var PLEG_EXTRA={acumBody:['yearToggleAcum']};
-var PLEG_TITULO={histBody:'secResumenHistorico',acumBody:'secAcumuladoAnual'};
+var PLEG_TITULO={histBody:'secResumenHistorico',acumBody:'secAcumuladoAnual',modBody:'secModulos'};
 function setPlegable(id,abrir){
   var b=document.getElementById(id);if(!b)return;
   b.classList.toggle('plegado',!abrir);
@@ -5847,6 +5850,23 @@ function cargarGastosVendedor(key){
   }).catch(function(e){console.log('Gastos '+tab+':',e);}).then(function(){st.loading=false;});
   return st.promise;
 }
+// Copia la tarjeta del modulo de la seccion "Módulos de Negocio / Balance Anual" de la home
+// dentro del dashboard individual. Es la misma tarjeta (mismos numeros), sin el zoom de la home.
+function ponerBalanceEnDashboard(name){
+  var slot=document.getElementById('vdBalSlot');if(!slot)return;
+  var src=document.getElementById('bal_'+String(name).replace(/[^a-zA-Z0-9]/g,'_'));
+  if(!src){
+    try{if(typeof renderModules==='function')renderModules();}catch(e){}
+    src=document.getElementById('bal_'+String(name).replace(/[^a-zA-Z0-9]/g,'_'));
+  }
+  if(!src){slot.innerHTML='<div style="color:var(--text3);font-size:13px;text-align:center;padding:16px">Este módulo no tiene tarjeta de Balance Anual.</div>';return;}
+  var cl=src.cloneNode(true);
+  cl.id='vdbal_'+src.id;
+  cl.removeAttribute('onclick');
+  cl.removeAttribute('data-zoomed');
+  cl.style.cursor='default';cl.style.transform='';cl.style.zIndex='';cl.style.borderColor='';
+  slot.innerHTML='';slot.appendChild(cl);
+}
 function renderTeamDashboard(name){
   var container=document.getElementById('teamDashView');
   if(!container||!dashRaw||dashRaw.length<200)return;
@@ -6055,7 +6075,12 @@ function renderTeamDashboard(name){
   h+='<td style="'+tfS+';color:var(--cyan)">'+fmtUSD(totCobUnif)+'</td>';
   h+='<td style="'+tfS+';color:var(--green)">'+fmtUSD(S(cbUnif,11))+'</td>';
   h+='</tr></tbody></table></div>';
+  // Tarjeta del modulo de "Módulos de Negocio / Balance Anual" (la misma de la home),
+  // para verla tambien dentro del dashboard individual.
+  h+='<h2 class="section-title" style="margin:36px 0 16px"><span class="dot" style="background:var(--purple)"></span>Módulo de Negocio / <em>Balance Anual</em></h2>';
+  h+='<div id="vdBalSlot" class="vd-bal-slot"></div>';
   container.innerHTML=h;
+  ponerBalanceEnDashboard(vendor.name);
   // Grafico de barras del año: ganancia, gastos, inversion y cuotas cobradas por mes.
   try{
     if(charts.vd){charts.vd.destroy();charts.vd=null;}

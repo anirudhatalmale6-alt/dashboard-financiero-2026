@@ -5025,7 +5025,14 @@ function cargarCobradasCronograma(){
         if(String(g(rows[b],2)).trim())break;
       }
       var TT=String(title).toUpperCase();
-      var esCobrar=TT.indexOf('A COBRAR')>=0;
+      // El cuadro "CUOTAS A COBRAR INVERSIONES PERSONALES" (Casa Olazabal, Depto Pueyrredon...)
+      // no es del modulo INVERSIONES: el cliente aclaro que sus cuotas salen solo del cuadro
+      // CUOTAS A COBRAR (fila 63). Se sigue mostrando en el detalle, pero no suma ni en
+      // Cuotas Cobradas ni en Resta Cobrar.
+      var ctxTxt='';
+      for(var bb=start-1;bb>=0&&bb>=start-8;bb--){ctxTxt+=' '+String(g(rows[bb],1))+' '+String(g(rows[bb],3));}
+      var esPersonal=ctxTxt.toUpperCase().indexOf('PERSONAL')>=0;
+      var esCobrar=TT.indexOf('A COBRAR')>=0&&!esPersonal;
       var esPagar=TT.indexOf('COMPROMISO')>=0?'compromisos':(TT.indexOf('GASTOS')>=0?'gastos':'');
       var end=(ai+1<anchors.length?anchors[ai+1]-4:rows.length);
       var entries=[];

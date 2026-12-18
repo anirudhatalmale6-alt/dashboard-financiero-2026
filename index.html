@@ -157,6 +157,10 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);min
 .kpi-det-t tfoot td{font-weight:800;border-top:2px solid var(--cyan);border-bottom:none;color:var(--text)}
 .kpi-det-t tfoot td:first-child{text-align:left;font-family:'DM Sans',sans-serif;letter-spacing:.5px}
 .kd-nota{font-size:10px;color:var(--text3);margin-top:6px;text-align:left}
+.kd-intro{font-size:12px;color:var(--text2);text-align:left;margin:4px 0 8px;line-height:1.5}
+.kpi-det-t+.kd-intro{margin-top:14px}
+.kpi-det-t th.kd-l{text-align:left}
+.kpi-det-t td .kd-src{font-family:'DM Sans',sans-serif;color:var(--text2);font-size:11px;white-space:normal;display:block;text-align:left;line-height:1.5}
 .vd-bal-slot{max-width:760px;margin:0 auto}
 .vd-bal-slot .module-card{width:100%}
 .sec-plegable{cursor:pointer;user-select:none}
@@ -5015,10 +5019,15 @@ function cargarCobradasCronograma(){
     var months=[],monthsN=[],pendM=[],pendNM=[];
     for(var z=0;z<COB_MESES;z++){months[z]=0;monthsN[z]=0;pendM[z]=0;pendNM[z]=0;}
     var tot=0,nT=0,filas=0;
+    // Cuadro aparte: CUOTAS A COBRAR INVERSIONES PERSONALES. Suma dentro de INVERSIONES pero se
+    // guarda separado para poder mostrar en el detalle de donde sale cada importe.
+    var months2=[],monthsN2=[],pendM2=[],pendNM2=[];
+    for(var z3=0;z3<COB_MESES;z3++){months2[z3]=0;monthsN2[z3]=0;pendM2[z3]=0;pendNM2[z3]=0;}
+    var tot2=0,nT2=0,filas2=0;
     // Los cuadros de PAGAR se suman aparte: ahi no interesa el tilde sino el importe
     // comprometido de cada mes, este pago o no. Mismo motivo que arriba para leerlo del
     // CSV: por gviz esos importes vienen vacios y habia que estimarlos con la cuota.
-    var pagar={compromisos:[],gastos:[],compromisosPag:[],gastosPag:[],compPendItems:{}};
+    var pagar={compromisos:[],gastos:[],compromisosPag:[],gastosPag:[],compPendItems:{},items:{compromisos:{},gastos:{}}};
     for(var z2=0;z2<COB_MESES;z2++){pagar.compromisos[z2]=0;pagar.gastos[z2]=0;pagar.compromisosPag[z2]=0;pagar.gastosPag[z2]=0;}
     var hayPagar=false;
     // Los cuadros se rearman enteros desde el CSV: asi cada fila usa los importes reales
@@ -5047,7 +5056,10 @@ function cargarCobradasCronograma(){
       var ctxTxt='';
       for(var bb=start-1;bb>=0&&bb>=start-8;bb--){ctxTxt+=' '+String(g(rows[bb],1))+' '+String(g(rows[bb],3));}
       var esPersonal=ctxTxt.toUpperCase().indexOf('PERSONAL')>=0;
-      var esCobrar=TT.indexOf('A COBRAR')>=0&&!esPersonal;
+      var esCobrar=TT.indexOf('A COBRAR')>=0;
+      // El cliente confirmo que el total de lo que resta cobrar incluye las inversiones
+      // personales: suman en INVERSIONES pero en acumuladores propios (ver arriba).
+      var M_=esPersonal?months2:months,MN_=esPersonal?monthsN2:monthsN,PM_=esPersonal?pendM2:pendM,PNM_=esPersonal?pendNM2:pendNM;
       var esPagar=TT.indexOf('COMPROMISO')>=0?'compromisos':(TT.indexOf('GASTOS')>=0?'gastos':'');
       var end=(ai+1<anchors.length?anchors[ai+1]-4:rows.length);
       var entries=[];
@@ -5073,20 +5085,21 @@ function cargarCobradasCronograma(){
           }
           if(esPagar&&cell){
             pagar[esPagar][abs]+=cell;
+            (pagar.items[esPagar][abs]=pagar.items[esPagar][abs]||[]).push({n:nm||'(sin nombre)',v:Math.round(cell),paid:tick});
             if(tick)pagar[esPagar+'Pag'][abs]+=cell;
             else if(esPagar==='compromisos'){
               (pagar.compPendItems[abs]=pagar.compPendItems[abs]||[]).push({n:nm||'(sin nombre)',v:Math.round(cell)});
             }
             hayPagar=true;
           }
-          if(esCobrar&&!tick&&cell){pendM[abs]+=cell;pendNM[abs]++;}
+          if(esCobrar&&!tick&&cell){PM_[abs]+=cell;PNM_[abs]++;}
           if(esCobrar&&tick){
             var amt=cell||cuota;
-            tot+=amt;nT++;usado=true;
-            months[abs]+=amt;monthsN[abs]++;
+            if(esPersonal){tot2+=amt;nT2++;}else{tot+=amt;nT++;}usado=true;
+            M_[abs]+=amt;MN_[abs]++;
           }
         }
-        if(usado)filas++;
+        if(usado){if(esPersonal)filas2++;else filas++;}
         var e0={name:nm||'(sin nombre en la planilla)',desc:String(g(r,3)).trim(),
           fecha:String(g(r,4)).trim(),nCuotas:Math.round(csvNum(g(r,8))),
           cuota:cuota?String(Math.round(cuota)):'',cuotaNum:cuota,
@@ -5109,10 +5122,11 @@ function cargarCobradasCronograma(){
     // Compromisos y gastos del año en curso: 12 posiciones, Enero a Diciembre de 2026,
     // que es la forma que esperan las tarjetas y los graficos.
     if(hayPagar){
-      var c26=[],g26=[],cPag=[],cPend=[],gPag=[],gPend=[],cItems=[];
+      var c26=[],g26=[],cPag=[],cPend=[],gPag=[],gPend=[],cItems=[],cAll=[],gAll=[];
       for(var m26=0;m26<12;m26++){
         var ab=cobAbs(2026,m26);
         cItems.push(pagar.compPendItems[ab]||[]);
+        cAll.push(pagar.items.compromisos[ab]||[]);gAll.push(pagar.items.gastos[ab]||[]);
         var ct=Math.round(pagar.compromisos[ab]||0),cp=Math.round(pagar.compromisosPag[ab]||0);
         var gt=Math.round(pagar.gastos[ab]||0),gp=Math.round(pagar.gastosPag[ab]||0);
         c26.push(ct);cPag.push(cp);cPend.push(ct-cp);
@@ -5123,12 +5137,13 @@ function cargarCobradasCronograma(){
       cronGastosAPagar=g26;
       // pend = lo que falta pagar del mes · pag = lo que ya se pago (tildado)
       window._cronoPagarCSV={compromisos:c26,gastos:g26,
-        compPag:cPag,compPend:cPend,gastPag:gPag,gastPend:gPend,compPendItems:cItems};
+        compPag:cPag,compPend:cPend,gastPag:gPag,gastPend:gPend,compPendItems:cItems,compItems:cAll,gastItems:gAll};
       // Mismo calculo para Enero a Diciembre 2027 (selector de mes de la home).
-      var y27={compromisos:[],gastos:[],compPag:[],compPend:[],gastPag:[],gastPend:[],compPendItems:[]};
+      var y27={compromisos:[],gastos:[],compPag:[],compPend:[],gastPag:[],gastPend:[],compPendItems:[],compItems:[],gastItems:[]};
       for(var m27=0;m27<12;m27++){
         var ab7=cobAbs(2027,m27);
         y27.compPendItems.push(pagar.compPendItems[ab7]||[]);
+        y27.compItems.push(pagar.items.compromisos[ab7]||[]);y27.gastItems.push(pagar.items.gastos[ab7]||[]);
         var ct7=Math.round(pagar.compromisos[ab7]||0),cp7=Math.round(pagar.compromisosPag[ab7]||0);
         var gt7=Math.round(pagar.gastos[ab7]||0),gp7=Math.round(pagar.gastosPag[ab7]||0);
         y27.compromisos.push(ct7);y27.compPag.push(cp7);y27.compPend.push(ct7-cp7);
@@ -5144,6 +5159,8 @@ function cargarCobradasCronograma(){
     window._cuotasCobradas=window._cuotasCobradas||{};
     window._cuotasCobradas.cronogramaInversiones={vendor:'INVERSIONES',currency:'U$D',
       total:Math.round(tot),n:nT,sheet:0,filas:filas,months:months,monthsN:monthsN,pend:pendM,pendN:pendNM};
+    window._cuotasCobradas.cronogramaPersonales={vendor:'INVERSIONES',currency:'U$D',
+      total:Math.round(tot2),n:nT2,sheet:0,filas:filas2,months:months2,monthsN:monthsN2,pend:pendM2,pendN:pendNM2};
     if(window.refreshCobradasCards)window.refreshCobradasCards();
   }).catch(function(e){console.log('Cronograma CSV no disponible, queda el calculo por cuota:',e);});
 }
@@ -5279,9 +5296,10 @@ window.refreshCobradasCards=function(){
     if(eu)eu.textContent=fmtUSD(t.u);
     if(eun)eun.textContent=fmtUSD(t.uni);
     if(en)en.textContent=t.n+(t.kind==='pend'?' cuotas sin cobrar':' cuotas tildadas');
-    var edet=document.getElementById(tid2+'_det');
-    if(edet&&t.kind==='pend')edet.innerHTML=restaDetalleHtml(t.mods,t.from,t.to);
+    window._cobTotInfo=window._cobTotInfo||{};
+    window._cobTotInfo[tid2]={mods:t.mods,from:t.from,to:t.to,kind:t.kind};
   }
+  refrescarDetallesAbiertos();
   // CASH FLOW del Mes Actual: cuotas cobradas del mes - compromisos de pagos del mes.
   var cf=document.getElementById('cashFlowMes');
   if(cf){
@@ -5324,7 +5342,57 @@ function kpiTile(o){
   }
   if(o.note!=null)h+='<div class="kpi-note"'+(o.idNote?' id="'+o.idNote+'"':'')+'>'+e(o.note)+'</div>';
   el.innerHTML=h;
+  if(typeof o.det==='function')agregarDetalle(el,o.det);
   return el;
+}
+// Boton "¿De dónde sale?" de las tarjetas (pedido del cliente: ver el razonamiento de cada
+// numero). Al abrirlo la tarjeta ocupa todo el ancho de la fila y muestra el detalle.
+function agregarDetalle(el,fn){
+  el._det=fn;
+  var b=document.createElement('button');
+  b.type='button';b.className='kpi-det-btn';b.textContent='¿De dónde sale? ▸';
+  var d=document.createElement('div');d.className='kpi-det';d.style.display='none';
+  b.onclick=function(ev){
+    ev.stopPropagation();
+    var open=!el.classList.contains('kpi-wide');
+    el.classList.toggle('kpi-wide',open);
+    b.textContent=open?'Ocultar detalle ▾':'¿De dónde sale? ▸';
+    d.style.display=open?'block':'none';
+    if(open){try{d.innerHTML=fn();}catch(err){d.innerHTML='<div class="kd-nota">No se pudo armar el detalle.</div>';}}
+  };
+  el.appendChild(b);el.appendChild(d);
+}
+// Vuelve a armar los detalles abiertos cuando llegan datos nuevos (planillas que bajan despues).
+function refrescarDetallesAbiertos(){
+  [].slice.call(document.querySelectorAll('.kpi-tile.kpi-wide')).forEach(function(el){
+    var d=el.querySelector('.kpi-det');if(el._det&&d){try{d.innerHTML=el._det();}catch(e){}}
+  });
+}
+// Tabla de detalle: intro (de donde sale), encabezados, filas, total y nota.
+function detTabla(intro,heads,rows,foot,nota){
+  var h=intro?'<div class="kd-intro">'+intro+'</div>':'';
+  h+='<table class="kpi-det-t"><thead><tr>'+heads.map(function(x,i){return '<th'+(i===0||(x&&x.charAt(0)==='~')?' class="kd-l"':'')+'>'+String(x).replace(/^~/,'')+'</th>';}).join('')+'</tr></thead><tbody>';
+  if(!rows.length)h+='<tr><td colspan="'+heads.length+'" class="kd-src">Sin importes en este período.</td></tr>';
+  rows.forEach(function(r){h+='<tr>'+r.map(function(c,i){return '<td'+(i===0?' class="kd-mod"':'')+'>'+c+'</td>';}).join('')+'</tr>';});
+  h+='</tbody>';
+  if(foot)h+='<tfoot><tr>'+foot.map(function(c){return '<td>'+c+'</td>';}).join('')+'</tr></tfoot>';
+  h+='</table>';
+  if(nota)h+='<div class="kd-nota">'+nota+'</div>';
+  return h;
+}
+var MESES_LARGOS=['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+// De donde sale la INVERSION de cada modulo.
+function invFuente(key){
+  var k=String(key).toLowerCase().replace(/\.+$/,'');
+  if(k==='tecno')return 'Planilla Admin · solapa PANEL DE CONTROL TECNO, columna INV UNIF USD';
+  if(k==='creditos')return 'Planilla Admin · solapa PANEL DE CONTROL CREDITOS, columna INV UNIF USD';
+  if(k==='linea 314')return 'Planilla Linea 314 · solapa PANEL DE CONTROL, columna INV UNIF USD';
+  if(k==='osito s.r.l')return 'Planilla Admin · solapa OSITO S.R.L., columna INV UNIF USD ÷ 2 (parte de Martin)';
+  if(k==='mely')return 'Planilla Admin · DASHBOARD MARTIN, Inversiones Mensuales (toma la solapa MELY, INV UNIF USD)';
+  return 'Planilla Admin · DASHBOARD MARTIN, cuadro Inversiones Mensuales de cada Vendedor';
+}
+function lineasItems(items){
+  return items.map(function(it){return it.n+': '+fmtUSD(it.v);}).join('<br>');
 }
 function kpiMoney(v){return fmtUSD(v);}
 // Icono chico al lado del rotulo de las tarjetas angostas de cada modulo.
@@ -5336,45 +5404,46 @@ function cobradasTotalCard(totId,label,kind){
     lines:[{k:'Pesos',v:fmtPesos(0),c:'var(--blue)',id:totId+'_p'},
            {k:'Dólares',v:fmtUSD(0),c:'var(--green)',id:totId+'_u'}],
     note:'',idNote:totId+'_n'});
-  if(pend){
-    // Detalle de donde sale el numero (pedido del cliente): por modulo y por planilla/solapa.
-    var b=document.createElement('button');
-    b.type='button';b.className='kpi-det-btn';b.textContent='¿De dónde sale? ▸';
-    b.onclick=function(ev){ev.stopPropagation();var t=el,open=!t.classList.contains('kpi-wide');
-      t.classList.toggle('kpi-wide',open);b.textContent=open?'Ocultar detalle ▾':'¿De dónde sale? ▸';
-      var d=document.getElementById(totId+'_det');if(d)d.style.display=open?'block':'none';};
-    var d=document.createElement('div');d.className='kpi-det';d.id=totId+'_det';d.style.display='none';
-    el.appendChild(b);el.appendChild(d);
-  }
+  // Detalle de donde sale el numero: por modulo y por planilla/solapa.
+  agregarDetalle(el,function(){
+    var t=(window._cobTotInfo||{})[totId];
+    return t?detalleCuotasHtml(t.mods,t.from,t.to,t.kind):'<div class="kd-nota">Cargando planillas…</div>';
+  });
   return el;
 }
 // Arma la tabla "de donde sale" de una tarjeta RESTA COBRAR: cada modulo que suma en esa
 // fila, con las planillas/solapas de donde se leen las cuotas sin tildar del periodo.
-function restaDetalleHtml(mods,from,to){
+function detalleCuotasHtml(mods,from,to,kind){
+  var pend=kind==='pend';
   var src=window._cuotasCobradas||{},rates=cobRates(),PAN={};
   (typeof CUOTAS_PANELS!=='undefined'?CUOTAS_PANELS:[]).forEach(function(p){PAN[p.key]=p;});
   var porMod={};
   for(var k in src){
-    var e=src[k];if(!e||!e.pend)continue;
+    var e=src[k];if(!e)continue;
+    var arr=pend?e.pend:e.months,arrN=pend?e.pendN:e.monthsN;if(!arr)continue;
     var mod=CUOTAS_VENDOR_A_MODULO[String(e.vendor).toUpperCase()]||e.vendor,key=cobNorm(mod);
     if(mods.indexOf(key)<0)continue;
     var p=0,u=0,x=0,n=0;
     for(var a=from;a<=to&&a<COB_MESES;a++){
-      var v=e.pend[a]||0;n+=(e.pendN&&e.pendN[a])||0;if(!v)continue;
+      var v=arr[a]||0;n+=(arrN&&arrN[a])||0;if(!v)continue;
       if(e.currency==='U$D'){u+=v;x+=v;}else{p+=v;x+=rates[a]?v/rates[a]:0;}
     }
     if(!porMod[key])porMod[key]={name:mod,p:0,u:0,x:0,n:0,src:[]};
     var m=porMod[key];m.p+=p;m.u+=u;m.x+=x;m.n+=n;
     var pn=PAN[k],lbl;
-    if(k==='cronogramaInversiones')lbl='Planilla Admin · CRONOGRAMA DE INVERSIONES (cuadro CUOTAS A COBRAR)';
+    if(k==='cronogramaInversiones')lbl='Planilla Admin · CRONOGRAMA DE INVERSIONES (cuadro CUOTAS A COBRAR, fila 63)';
+    else if(k==='cronogramaPersonales')lbl='Planilla Admin · CRONOGRAMA DE INVERSIONES (cuadro CUOTAS A COBRAR INVERSIONES PERSONALES)';
     else if(pn)lbl=(pn.sheetId===SHEET_ID?'Planilla Admin':'Planilla '+mod)+' · solapa '+pn.tab;
     else lbl=k;
     if(p||u||n)m.src.push(lbl+': '+(e.currency==='U$D'?fmtUSD(u):fmtPesos(p))+' ('+n+' cuotas)');
+    m.x=m.x;
   }
   var list=Object.keys(porMod).map(function(k){return porMod[k];}).filter(function(m){return m.x||m.n;})
     .sort(function(a,b){return b.x-a.x;});
   var tp=0,tu=0,tx=0,tn=0;
-  var h='<table class="kpi-det-t"><thead><tr><th>Módulo</th><th>De dónde sale (cuotas con importe sin tildar)</th><th>Pesos</th><th>Dólares</th><th>Unificado</th><th>Cuotas</th></tr></thead><tbody>';
+  var h='<div class="kd-intro">'+(pend?'Suma de las cuotas que tienen importe y todavía <b>no están tildadas</b> en la planilla de cada módulo':'Suma de las cuotas <b>tildadas (en verde)</b> en la planilla de cada módulo')
+    +', '+(from===to?'del mes '+cobMesTxt(from):'de '+cobMesTxt(from)+' a '+cobMesTxt(to))+'.</div>';
+  h+='<table class="kpi-det-t"><thead><tr><th class="kd-l">Módulo</th><th class="kd-l">De dónde sale ('+(pend?'cuotas sin tildar':'cuotas tildadas')+')</th><th>Pesos</th><th>Dólares</th><th>Unificado</th><th>Cuotas</th></tr></thead><tbody>';
   list.forEach(function(m){
     tp+=m.p;tu+=m.u;tx+=m.x;tn+=m.n;
     h+='<tr><td class="kd-mod">'+modIcon(m.name)+' '+m.name+'</td><td class="kd-src">'+m.src.join('<br>')+'</td>'
@@ -5384,6 +5453,7 @@ function restaDetalleHtml(mods,from,to){
   h+='<div class="kd-nota">Las cuotas en pesos se pasan a dólares con la cotización de su mes.</div>';
   return h;
 }
+function cobMesTxt(a){var y=2025+Math.floor((a+7)/12),m=(a+7)%12;return MESES_LARGOS[m]+' '+y;}
 function cobradasTotalCardOld(totId,label){
   var c=document.createElement('div');
   c.style.cssText='background:var(--surface);border:2px solid var(--green);border-radius:12px;padding:12px 24px;text-align:center;min-width:180px';
@@ -5499,6 +5569,7 @@ function renderModuleKPIs(){
 
   // Render sorted cards: ganancia card + investment card below each + accumulate totals
   var totUSD=0,totPesos=0,totUni=0,totInv=0,totCobrarPesos=0,totCobrarUSD=0,totCobrarUnif=0,totRecupero=0;
+  var modInfo=[];
   cards.forEach(function(c,ci){
     var invMonthly=invData[normName(c.name)]||[];
     var invVal=invMonthly[mm]||0;
@@ -5512,6 +5583,7 @@ function renderModuleKPIs(){
     var recuperoVal=0;var _vb=window._vendorBalances||{};for(var bk in _vb){if(normName(bk)===normName(c.name)){recuperoVal=_vb[bk];break;}}
     // Accumulate totals
     totUSD+=c.usd;totPesos+=c.pesos||0;totUni+=ugv;totInv+=invVal;totCobrarPesos+=cobPesos;totCobrarUSD+=cobUSD;totCobrarUnif+=cobUnif;totRecupero+=recuperoVal;
+    modInfo.push({name:c.name,key:normName(c.name),inv:invVal,rec:recuperoVal,ugv:ugv,usd:c.usd,pesos:c.pesos||0});
     var cid='vcard_'+ci;
     var colHtml='<div id="'+cid+'" data-expanded="0" style="flex:1;min-width:95px;display:flex;flex-direction:column;gap:4px;cursor:pointer;transition:all .3s" onclick="toggleVendorCard(\''+cid+'\')">';
     // Ganancia card
@@ -5618,6 +5690,66 @@ function renderModuleKPIs(){
     note:'todo lo que entra menos todo lo que se paga'});
   tCF.setAttribute('data-cfcomp',String(compTotMes));
   tCF.id='cashFlowMes';
+
+  // ── "¿De dónde sale?" de cada tarjeta del mes ──
+  var mesTxt=MESES_LARGOS[mm]+' '+yy;
+  var itemsComp=(_cp&&_cp.compItems)?(_cp.compItems[mm]||[]):[];
+  var itemsGas=(_cpG&&_cpG.gastItems)?(_cpG.gastItems[mm]||[]):[];
+  var fuenteComp='Planilla Admin · solapa CRONOGRAMA DE INVERSIONES, cuadro <b>COMPROMISOS DE PAGOS A INVERSORES E INVERSIONES</b>, columna de '+mesTxt;
+  var fuenteGas='Planilla Admin · solapa CRONOGRAMA DE INVERSIONES, cuadro <b>GASTOS MENSUALES PARA MANTENER LA EMPRESA</b>, columna de '+mesTxt;
+  function cobMes(){return cobradasPorModulo(_cobAbsMes,_cobAbsMes);}
+  agregarDetalle(tGas,function(){
+    return detTabla(fuenteGas+'. Pagado = celda tildada en la planilla.',['Concepto','Importe','~Estado'],
+      itemsGas.map(function(it){return [it.n,fmtUSD(it.v),it.paid?'<span style="color:var(--green)">Pagado</span>':'<span style="color:var(--rosa)">Falta pagar</span>'];}),
+      ['TOTAL',fmtUSD(gasTot),'Pagado '+fmtUSD(gasPag)+' · Falta '+fmtUSD(gasPend)]);
+  });
+  agregarDetalle(tComp,function(){
+    var it=itemsComp.filter(function(x){return !x.paid;});
+    return detTabla(fuenteComp+'. Son las cuotas del mes que <b>todavía no están tildadas</b>.',['Compromiso','Importe'],
+      it.map(function(x){return [x.n,fmtUSD(x.v)];}),['TOTAL',fmtUSD(compPend)]);
+  });
+  agregarDetalle(tCanc,function(){
+    var it=itemsComp.filter(function(x){return x.paid;});
+    return detTabla(fuenteComp+'. Son las cuotas del mes que <b>ya están tildadas</b> (pagadas).',['Compromiso','Importe'],
+      it.map(function(x){return [x.n,fmtUSD(x.v)];}),['TOTAL',fmtUSD(compPag)]);
+  });
+  agregarDetalle(tInv,function(){
+    return detTabla('Inversión de '+mesTxt+' de cada módulo, en U$D unificado.',['Módulo','~De dónde sale','Inversión'],
+      modInfo.map(function(m){return [modIcon(m.name)+' '+m.name,'<span class="kd-src">'+invFuente(m.key)+'</span>',fmtUSD(m.inv)];}),
+      ['TOTAL','',fmtUSD(totInv)]);
+  });
+  agregarDetalle(tBal,function(){
+    var cb=cobMes(),t=0;
+    var rows=modInfo.map(function(m){var c=(cb[m.key]||{}).unif||0,b=c-m.inv;t+=b;
+      return [modIcon(m.name)+' '+m.name,fmtUSD(c),'-'+fmtUSD(m.inv),'<b style="color:'+(b<0?'var(--red)':'var(--cyan)')+'">'+fmtUSD(b)+'</b>'];});
+    return detTabla('Por módulo: <b>cuotas cobradas</b> de '+mesTxt+' (tildadas en su planilla, unificadas a U$D) <b>menos la inversión</b> del mes.',
+      ['Módulo','Cuotas cobradas','Inversión','Balance'],rows,['TOTAL','','',fmtUSD(t)]);
+  });
+  agregarDetalle(tRec,function(){
+    return detTabla('Sale de la Planilla Admin · solapa DASHBOARD MARTIN, bloques <b>Balance y Ganancias por Módulo de Negocio</b>, fila <b>Recupero de Inversión</b> de cada módulo (es acumulado, no cambia con el mes).',
+      ['Módulo','Recupero'],modInfo.map(function(m){return [modIcon(m.name)+' '+m.name,'<span style="color:'+(m.rec<0?'var(--red)':'var(--purple)')+'">'+fmtUSD(m.rec)+'</span>'];}),
+      ['TOTAL',fmtUSD(totRecupero)]);
+  });
+  agregarDetalle(tNet,function(){
+    var rows=modInfo.map(function(m){return [modIcon(m.name)+' '+m.name,fmtUSD(m.usd),fmtPesos(m.pesos),fmtUSD(m.ugv)];});
+    var h=detTabla('<b>Ganancia unificada del mes</b>: Planilla Admin · DASHBOARD MARTIN, tabla de arriba (Ingresos Generales), fila '+mesTxt+', columna Unificado U$D = <b>'+fmtUSD(uniU)+'</b>. Así se compone por módulo:',
+      ['Módulo','Ganancia U$D','Ganancia $','Unificado U$D'],rows,['TOTAL MÓDULOS','','',fmtUSD(modInfo.reduce(function(a,m){return a+m.ugv;},0))]);
+    h+=detTabla('<b>Cuenta</b>',['Concepto','Importe'],[
+      ['Ganancia unificada del mes',fmtUSD(uniU)],
+      ['Menos gastos mensuales (tarjeta Gastos Mensuales)','-'+fmtUSD(gasTot)],
+      ['En pesos: '+fmtPesos(uniP)+' − gastos × cotización '+fmtPesos(cotM),fmtPesos(netP)]],
+      ['INGRESOS NETOS',fmtUSD(netU)]);
+    return h;
+  });
+  agregarDetalle(tCF,function(){
+    var cb=cobMes(),tc=0;
+    var rows=modInfo.map(function(m){var c=(cb[m.key]||{}).unif||0;tc+=c;return [modIcon(m.name)+' '+m.name,fmtUSD(c)];});
+    var h=detTabla('<b>Lo que entra</b>: cuotas cobradas de '+mesTxt+' (tildadas en la planilla de cada módulo, unificadas a U$D).',['Módulo','Cobrado'],rows,['TOTAL COBRADO',fmtUSD(tc)]);
+    h+=detTabla('<b>Lo que se paga</b>: '+fuenteComp+' (pagados y pendientes).',['Compromiso','Importe','~Estado'],
+      itemsComp.map(function(x){return [x.n,fmtUSD(x.v),x.paid?'Pagado':'Pendiente'];}),['TOTAL COMPROMISOS',fmtUSD(compTotMes),'']);
+    h+=detTabla('',['Cuenta','Importe'],[['Cobrado',fmtUSD(tc)],['Menos compromisos','-'+fmtUSD(compTotMes)]],['CASH FLOW',fmtUSD(tc-compTotMes)]);
+    return h;
+  });
 
   // Orden pedido por el cliente (2026-12-15), de izquierda a derecha:
   // fila 1: Resta Cobrar, Cuotas Cobradas, Gastos Mensuales, Inversion, Balance Inversion, Recupero
@@ -6301,6 +6433,7 @@ function renderResumenRange(containerId,mode){
   var _restaTotId=containerId==='kpiAnioRow'?'totRestaAnio':'totRestaHist';
 
   var totUSD=0,totPesos=0,totUni=0,totInv=0,totCobrarPesos=0,totCobrarUSD=0,totCobrarUnif=0,totBal=0;
+  var rInfo=[];
   cards.forEach(function(c,ci){
     var invMonthly=invData[normName(c.name)]||[];
     var invVal=0;
@@ -6314,6 +6447,7 @@ function renderResumenRange(containerId,mode){
     var balVal=balData[c.name]||0;
     var ugv=uniGains[normName(c.name)]||0;
     totUSD+=c.usd;totPesos+=c.pesos||0;totUni+=ugv;totInv+=invVal;totCobrarPesos+=cobPesos;totCobrarUSD+=cobUSD;totCobrarUnif+=cobUnif;totBal+=balVal;
+    rInfo.push({name:c.name,key:normName(c.name),inv:invVal,rec:balVal});
 
     var cid=containerId+'_vc_'+ci;
     var colHtml='<div id="'+cid+'" data-expanded="0" style="flex:1;min-width:95px;display:flex;flex-direction:column;gap:4px;cursor:pointer;transition:all .3s" onclick="toggleVendorCard(\''+cid+'\')">';
@@ -6365,12 +6499,29 @@ function renderResumenRange(containerId,mode){
   totRow.appendChild(cobradasTotalCard(_restaTotId,mode==='anio'?'Resta Cobrar 2026':'Resta Cobrar Total','pend'));
   totRow.appendChild(cobradasTotalCard(_cobTotId,
     mode==='anio'?'Cuotas Cobradas 2026':'Cuotas Cobradas Acumulado'));
+  var perLargo=mode==='anio'?'enero a '+MESES_LARGOS[Math.min(endMonth,11)].toLowerCase()+' 2026':'enero a diciembre 2026';
+  var fuenteCompR='Planilla Admin · solapa CRONOGRAMA DE INVERSIONES, cuadro <b>COMPROMISOS DE PAGOS A INVERSORES E INVERSIONES</b>';
+  function compPorMes(paid){
+    var rows=[],t=0;
+    for(var mp=0;mp<=endMonth&&mp<12;mp++){
+      var its=((_cpR&&_cpR.compItems)?(_cpR.compItems[mp]||[]):[]).filter(function(x){return !!x.paid===paid;});
+      var sm=its.reduce(function(a,x){return a+x.v;},0);if(!sm)continue;t+=sm;
+      rows.push([MESES_LARGOS[mp]+' 2026','<span class="kd-src">'+lineasItems(its)+'</span>',fmtUSD(sm)]);
+    }
+    return {rows:rows,t:t};
+  }
   totRow.appendChild(kpiTile({icon:'rec',label:'Recupero de Inversión',color:'var(--purple)',
-    value:fmtUSD(totBal),valueColor:kpiColor(totBal,'var(--purple)'),note:'acumulado de los módulos'}));
-  totRow.appendChild(kpiTile({icon:'inv',label:'Inversión',color:'#cbd5e1',value:fmtUSD(totInv),note:perTxt}));
+    value:fmtUSD(totBal),valueColor:kpiColor(totBal,'var(--purple)'),note:'acumulado de los módulos',
+    det:function(){return detTabla('Sale de la Planilla Admin · solapa DASHBOARD MARTIN, bloques <b>Balance y Ganancias por Módulo de Negocio</b>, fila <b>Recupero de Inversión</b> de cada módulo.',
+      ['Módulo','Recupero'],rInfo.map(function(m){return [modIcon(m.name)+' '+m.name,'<span style="color:'+(m.rec<0?'var(--red)':'var(--purple)')+'">'+fmtUSD(m.rec)+'</span>'];}),['TOTAL',fmtUSD(totBal)]);}}));
+  totRow.appendChild(kpiTile({icon:'inv',label:'Inversión',color:'#cbd5e1',value:fmtUSD(totInv),note:perTxt,
+    det:function(){return detTabla('Suma de la inversión de cada módulo de '+perLargo+' (U$D unificado).',['Módulo','~De dónde sale','Inversión'],
+      rInfo.map(function(m){return [modIcon(m.name)+' '+m.name,'<span class="kd-src">'+invFuente(m.key)+'</span>',fmtUSD(m.inv)];}),['TOTAL','',fmtUSD(totInv)]);}}));
   totRow.appendChild(kpiTile({icon:'fact',label:'Compromisos de Pagos',color:'var(--rosa)',
-    value:fmtUSD(compPendR),valueColor:kpiColor(compPendR,'var(--rosa)'),note:'pendiente · '+perTxt}));
-  totRow.appendChild(kpiTile({icon:'factok',label:'Compromisos Cancelados',color:'var(--green)',value:fmtUSD(compPagR),note:'pagado · '+perTxt}));
+    value:fmtUSD(compPendR),valueColor:kpiColor(compPendR,'var(--rosa)'),note:'pendiente · '+perTxt,
+    det:function(){var r=compPorMes(false);return detTabla(fuenteCompR+'. Cuotas <b>sin tildar</b> de '+perLargo+', mes por mes.',['Mes','~Compromisos','Importe'],r.rows,['TOTAL','',fmtUSD(compPendR)]);}}));
+  totRow.appendChild(kpiTile({icon:'factok',label:'Compromisos Cancelados',color:'var(--green)',value:fmtUSD(compPagR),note:'pagado · '+perTxt,
+    det:function(){var r=compPorMes(true);return detTabla(fuenteCompR+'. Cuotas <b>tildadas</b> (pagadas) de '+perLargo+', mes por mes.',['Mes','~Compromisos','Importe'],r.rows,['TOTAL','',fmtUSD(compPagR)]);}}));
   container.parentNode.insertBefore(totRow,container.nextSibling);
   if(window.refreshCobradasCards)window.refreshCobradasCards();
 }

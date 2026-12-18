@@ -142,6 +142,9 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);min
 .it-table .col-usd{color:var(--green)}
 /* Secciones plegables: Resumen General Acumulado y Acumulado Anual Neto */
 .plegado{display:none!important}
+.cvc-sub{font-size:9.5px;color:var(--text3);margin:1px 0 6px;font-family:'DM Sans',sans-serif}
+.cvc-dif{margin-top:6px;padding-top:6px;border-top:1px dashed var(--border)}
+.cvc-nota{font-size:11px;color:var(--text3);text-align:center;margin-top:8px;line-height:1.5}
 /* Detalle "¿De dónde sale?" de las tarjetas RESTA COBRAR */
 .kpi-det-btn{margin-top:8px;background:transparent;border:1px solid var(--border);border-radius:20px;color:var(--cyan);font-size:10px;font-weight:700;letter-spacing:.4px;padding:3px 10px;cursor:pointer;font-family:'DM Sans',sans-serif}
 .kpi-det-btn:hover{border-color:var(--cyan)}
@@ -985,14 +988,14 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);min
   <div class="charts" style="grid-template-columns:1fr">
     <div class="chart-card">
       <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap">
-        <div class="chart-title" style="margin-bottom:0"><span class="dot" style="background:var(--gold)"></span>Cuotas a Cobrar — Pesos, Dólares y Unificadas</div>
+        <div class="chart-title" style="margin-bottom:0"><span class="dot" style="background:var(--gold)"></span>Cuotas a Cobrar vs Compromisos de Pagos — mes a mes</div>
         <div style="display:flex;gap:6px">
           <button class="cm-btn active" data-cyear="2026" onclick="setCuotasYearFilter('2026')" style="font-size:11px;padding:5px 14px;border-radius:8px;border:1px solid var(--border);background:var(--gold);color:#1a1b2e;font-weight:700;cursor:pointer;transition:all .2s">Año 2026</button>
           <button class="cm-btn" data-cyear="2027" onclick="setCuotasYearFilter('2027')" style="font-size:11px;padding:5px 14px;border-radius:8px;border:1px solid var(--border);background:transparent;color:var(--text2);font-weight:600;cursor:pointer;transition:all .2s">Año 2027</button>
           <button class="cm-btn" data-cyear="all" onclick="setCuotasYearFilter('all')" style="font-size:11px;padding:5px 14px;border-radius:8px;border:1px solid var(--border);background:transparent;color:var(--text2);font-weight:600;cursor:pointer;transition:all .2s">2026 + 2027</button>
         </div>
       </div>
-      <div class="chart-subtitle">Pesos (eje izquierdo) — Dólares y Unificadas U$D (eje derecho)</div>
+      <div class="chart-subtitle">Barras: cuotas a cobrar unificadas y compromisos de pagos (U$D) — Línea: diferencia</div>
       <div class="chart-container"><canvas id="chartCuotasUnif"></canvas></div>
     </div>
   </div>
@@ -5300,6 +5303,11 @@ window.refreshCobradasCards=function(){
     window._cobTotInfo[tid2]={mods:t.mods,from:t.from,to:t.to,kind:t.kind};
   }
   refrescarDetallesAbiertos();
+  // Cuotas a Cobrar vs Compromisos tambien depende de las planillas que llegan despues.
+  if(filterVendedor==='all'){
+    clearTimeout(window._cvcT);
+    window._cvcT=setTimeout(function(){try{renderCuotasCardsUnif();renderChartCuotasUnif();}catch(e){}},300);
+  }
   // CASH FLOW del Mes Actual: cuotas cobradas del mes - compromisos de pagos del mes.
   var cf=document.getElementById('cashFlowMes');
   if(cf){
@@ -7509,10 +7517,33 @@ function renderCuotasCardsPesos(){
     </div>`;
 }
 
+// CUOTAS A COBRAR vs COMPROMISOS de un mes, desde las mismas fuentes que el resto del dash:
+// cuotas = planillas de cada modulo (tildadas + sin tildar, unificadas a U$D con la
+// cotizacion del mes); compromisos = cuadro COMPROMISOS DE PAGOS de Cronograma de Inversiones.
+function cuotasVsCompMes(y,m){
+  var a=cobAbs(y,m),c=cobradasPorModulo(a,a,''),pn=cobradasPorModulo(a,a,'pend'),cob=0,pend=0,n=0;
+  function ok(k){return !isExcluded(k)&&!(y===2027&&ocultoEn2027(k));}
+  for(var k in c)if(ok(k)){cob+=c[k].unif;n+=c[k].n;}
+  for(var k2 in pn)if(ok(k2)){pend+=pn[k2].unif;n+=pn[k2].n;}
+  var cp=window._cronoPagarCSV||null;if(y===2027)cp=cp&&cp.y27?cp.y27:null;
+  var comp=cp&&cp.compromisos?(cp.compromisos[m]||0):0,compPag=cp&&cp.compPag?(cp.compPag[m]||0):0;
+  return {cob:cob,pend:pend,total:cob+pend,n:n,comp:comp,compPag:compPag,compPend:comp-compPag};
+}
+function cuotasVsCompSerie(){
+  var yf=cuotasYearFilter||'2026',out=[];
+  for(var m=0;m<12;m++){
+    var r;
+    if(yf==='all'){var a=cuotasVsCompMes(2026,m),b=cuotasVsCompMes(2027,m);r={};for(var k in a)r[k]=a[k]+b[k];}
+    else r=cuotasVsCompMes(yf==='2027'?2027:2026,m);
+    out.push(r);
+  }
+  return out;
+}
 function renderCuotasCardsUnif(){
-  const q=extractCuotasData(filterVendedor);
   const container=document.getElementById('cuotasCardsUnif');
   if(!container)return;
+  if(filterVendedor==='all'){renderCuotasVsCompromisos(container);return;}
+  const q=extractCuotasData(filterVendedor);
   container.innerHTML='';
   const isVendor=filterVendedor!=='all';
   var secTitle=document.getElementById('secCuotasUnif');
@@ -7550,7 +7581,42 @@ function renderCuotasCardsUnif(){
   container.innerHTML+=`<div style="text-align:center;font-size:11px;color:var(--text3);margin-top:8px;grid-column:1/-1">Dólar Blue: $${blue.toLocaleString('es-AR')} — Pesos convertidos a U$D al tipo de cambio del día</div>`;
 }
 
+function renderCuotasVsCompromisos(container){
+  var secTitle=document.getElementById('secCuotasUnif');
+  if(secTitle&&!secTitle.querySelector('.sec-ic')){secTitle.innerHTML='<span class="dot" style="background:var(--gold)"></span>Cuotas a <em>Cobrar</em> Unificadas Vs <em>Compromisos de Pagos a Pagar</em>';}
+  var yf=cuotasYearFilter||'2026',ser=cuotasVsCompSerie(),h='',T={cob:0,pend:0,total:0,comp:0,compPag:0,compPend:0};
+  var mesesC=['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+  function card(titulo,r,acum){
+    var dif=r.total-r.comp;
+    return '<div class="cuota-card'+(acum?' acum':'')+'" title="Cuotas del mes: cobradas '+fmtUSD(r.cob)+' + sin tildar '+fmtUSD(r.pend)+'\nCompromisos: pagados '+fmtUSD(r.compPag)+' + pendientes '+fmtUSD(r.compPend)+'">'
+      +'<div class="mes">'+titulo+'</div>'
+      +'<span class="lbl">Cuotas a Cobrar Unif</span><div class="cobrar">'+fmtUSD(r.total)+'</div>'
+      +'<div class="cvc-sub">cobradas '+fmtUSD(r.cob)+' · faltan '+fmtUSD(r.pend)+'</div>'
+      +'<span class="lbl" style="color:#fb923c">Compromisos de Pagos</span><div style="font-family:\'IBM Plex Mono\',monospace;font-size:14px;font-weight:700;color:#fb923c;line-height:1.4">-'+fmtUSD(r.comp)+'</div>'
+      +'<div class="cvc-sub">pagados '+fmtUSD(r.compPag)+' · pendientes '+fmtUSD(r.compPend)+'</div>'
+      +'<div class="cvc-dif"><span class="lbl">Diferencia</span><div style="font-family:\'IBM Plex Mono\',monospace;font-size:16px;font-weight:800;color:'+(dif<0?'var(--red)':'var(--green)')+'">'+fmtUSD(dif)+'</div></div>'
+      +'</div>';
+  }
+  ser.forEach(function(r,i){for(var k in T)T[k]+=r[k];h+=card(mesesC[i]+(yf==='all'?' 26+27':''),r,false);});
+  h+=card(yf==='all'?'Total 2026 + 2027':'Total '+yf,T,true);
+  h+='<div class="cvc-nota" style="grid-column:1/-1">Cuotas a Cobrar = todas las cuotas del mes en las planillas de cada módulo (tildadas y sin tildar), los pesos pasados a U$D con la cotización de su mes. '
+    +'Compromisos = cuadro COMPROMISOS DE PAGOS A INVERSORES E INVERSIONES de Cronograma de Inversiones (pagados y pendientes). Diferencia = Cuotas a Cobrar − Compromisos.'+(yf!=='2026'?' En 2027 no suman PATITO ni GONZA.':'')+'</div>';
+  container.innerHTML=h;
+}
 function renderChartCuotasUnif(){
+  if(filterVendedor==='all'){
+    var canvasN=document.getElementById('chartCuotasUnif');if(!canvasN)return;
+    var ser=cuotasVsCompSerie();
+    if(charts.cuotasUnif)charts.cuotasUnif.destroy();
+    charts.cuotasUnif=new Chart(canvasN,{type:'bar',
+      data:{labels:['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'],datasets:[
+        {label:'Cuotas a Cobrar Unif U$D',data:ser.map(function(r){return Math.round(r.total);}),backgroundColor:'rgba(212,168,83,.7)',borderColor:'#d4a853',borderWidth:1,borderRadius:6,order:2},
+        {label:'Compromisos de Pagos U$D',data:ser.map(function(r){return Math.round(r.comp);}),backgroundColor:'rgba(251,146,60,.55)',borderColor:'#fb923c',borderWidth:1,borderRadius:6,order:3},
+        {label:'Diferencia U$D',type:'line',data:ser.map(function(r){return Math.round(r.total-r.comp);}),borderColor:'#34d399',backgroundColor:'#34d399',pointRadius:3,tension:.3,order:1}]},
+      options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{color:'#9a98a0',font:{family:'DM Sans',size:11},boxWidth:12,boxHeight:12}},datalabels:{display:false}},
+        scales:{x:{ticks:{color:'#9a98a0'},grid:{display:false}},y:{ticks:{color:'#9a98a0',callback:function(v){return 'U$D '+Number(v).toLocaleString('es-AR');}},grid:{color:'rgba(255,255,255,.05)'}}}}});
+    return;
+  }
   const q=extractCuotasData(filterVendedor);
   const cobrarUnif=q.cobrarUniUSD||q.labels.map((_,i)=>Math.round((q.cobrarUSD[i]||0)+((q.cobrarPesos[i]||0)/(dolarBlue||1300))));
   const compPagos=q.compromisosPagos||[];

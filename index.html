@@ -5349,6 +5349,8 @@ function cargarCobradasCronograma(){
         y27.gastos.push(gt7);y27.gastPag.push(gp7);y27.gastPend.push(gt7-gp7);
       }
       window._cronoPagarCSV.y27=y27;
+      // Meses absolutos (agosto 2025 a diciembre 2027) para los totales 2027 / acumulado.
+      window._cronoPagarCSV.abs={compromisos:pagar.compromisos.slice(),compPag:pagar.compromisosPag.slice(),gastos:pagar.gastos.slice(),gastPag:pagar.gastosPag.slice()};
       if(!window._cronoPagarAplicado&&typeof renderAll==='function'){
         window._cronoPagarAplicado=true;
         try{renderAll();}catch(e){}
@@ -5499,6 +5501,7 @@ window.refreshCobradasCards=function(){
     window._cobTotInfo[tid2]={mods:t.mods,from:t.from,to:t.to,kind:t.kind};
   }
   refrescarDetallesAbiertos();
+  try{llenarExtrasMes();}catch(e){}
   // Cuotas a Cobrar vs Compromisos y el Balance de Inversion (Cuotas a Cobrar de Ventas)
   // tambien dependen de las planillas que llegan despues.
   if(filterVendedor==='all'){
@@ -5525,6 +5528,15 @@ function cobradasCardHtml(modKey,from,to,totId,kind,label){
   h+='<div class="vc-cobuni" style="font-family:\'IBM Plex Mono\',monospace;font-size:11px;font-weight:700;color:var(--gold);line-height:1.4">'+fmtUSD(0)+'</div>';
   h+='</div>';
   return h;
+}
+// Completa las lineas 2027 / acumulado de Cuotas Cobradas y Balance Inversion del Mes Actual
+// (dependen de las planillas, que llegan despues del primer dibujo).
+function llenarExtrasMes(){
+  var X=window._xTiles;if(!X||typeof cobradasPorModulo!=='function')return;
+  function suma(f,t,sin27){var pm=cobradasPorModulo(f,t,''),x=0;for(var k in pm){if(isExcluded(k)||(sin27&&ocultoEn2027(k)))continue;x+=pm[k].unif;}return x;}
+  var c27=suma(X.a27f,X.a27t,true),cAc=suma(0,COB_MESES-1),c2627=suma(X.a26f,X.a26f+11)+c27;
+  function put(id,v,neg){var e=document.getElementById(id);if(e){e.textContent=fmtUSD(v);if(neg)e.style.color=v<0?'var(--red)':'var(--cyan)';}}
+  put('xCob27',c27);put('xCobAc',cAc);put('xBal27',c27-X.inv27,true);put('xBalAc',c2627-X.inv2627,true);
 }
 // Tarjeta RESTA COBRAR de cada modulo en el Mes Actual: el mes elegido, todo 2027 y el
 // acumulado (todo lo que falta cobrar en las planillas). En MELY los importes ya vienen sin
@@ -5985,6 +5997,38 @@ function renderModuleKPIs(){
     return h;
   });
 
+  // ── Dentro de cada tarjeta: el total de 2027 y el acumulado (pedido del cliente) ──
+  // Recupero ya es acumulado y Cash Flow es del mes, asi que esas dos quedan como estan.
+  (function(){
+    var CP=window._cronoPagarCSV||{},AB=CP.abs||null;
+    function sumA(a,f,t){var x=0;if(!a)return 0;for(var i=f;i<=t&&i<a.length;i++)x+=a[i]||0;return x;}
+    function sumL(a){return (a||[]).reduce(function(x,y){return x+(y||0);},0);}
+    var a26f=cobAbs(2026,0),a27f=cobAbs(2027,0),a27t=cobAbs(2027,11);
+    // Totales fijos, sin importar el mes elegido: todos los modulos en 2026, sin PATITO/GONZA en 2027.
+    var inv26=0,inv27=0,VI=window._vendorInvestments||{},VI7=window._vendorInvestments27||{};
+    Object.keys(VI).forEach(function(k){if(!isExcluded(k))inv26+=sumL(VI[k]);});
+    Object.keys(VI7).forEach(function(k){if(!isExcluded(k)&&!ocultoEn2027(k))inv27+=sumL(VI7[k]);});
+    var gas27=AB?sumA(AB.gastos,a27f,a27t):0,gasAc=AB?sumA(AB.gastos,0,COB_MESES-1):0,gas26=AB?sumA(AB.gastos,a26f,a26f+11):0;
+    var cpe27=AB?sumA(AB.compromisos,a27f,a27t)-sumA(AB.compPag,a27f,a27t):0,cpeAc=AB?sumA(AB.compromisos,0,COB_MESES-1)-sumA(AB.compPag,0,COB_MESES-1):0;
+    var cpa27=AB?sumA(AB.compPag,a27f,a27t):0,cpaAc=AB?sumA(AB.compPag,0,COB_MESES-1):0;
+    var uni26=0,uni27=0;for(var mz=0;mz<12;mz++){uni26+=dashNum(3+mz,8);uni27+=dashNum(17+mz,8);}
+    var net27=uni27-gas27,netAc=(uni26+uni27)-(gas26+gas27);
+    function lineas(tile,rows){
+      var ex=document.createElement('div');ex.className='kpi-lines kpi-xlines';ex.style.marginTop='6px';
+      ex.innerHTML=rows.map(function(r){return '<div class="kpi-line"><span>'+r[0]+'</span><span'+(r[2]?' id="'+r[2]+'"':'')+' style="color:'+(r[3]||'var(--text2)')+'">'+r[1]+'</span></div>';}).join('');
+      var btn=tile.querySelector('.kpi-det-btn');tile.insertBefore(ex,btn||null);
+    }
+    lineas(tCob,[['Cobradas 2027','…','xCob27','var(--gold)'],['Acumulado','…','xCobAc','var(--gold)']]);
+    lineas(tGas,[['Gastos 2027',fmtUSD(gas27),null,'var(--rosa)'],['Acumulado',fmtUSD(gasAc),null,'var(--rosa)']]);
+    lineas(tInv,[['Inversión 2027',fmtUSD(inv27),null,'#cbd5e1'],['2026 + 2027',fmtUSD(inv26+inv27),null,'#cbd5e1']]);
+    lineas(tBal,[['Balance 2027','…','xBal27','var(--cyan)'],['2026 + 2027','…','xBalAc','var(--cyan)']]);
+    lineas(tComp,[['Pendiente 2027',fmtUSD(cpe27),null,'var(--rosa)'],['Pendiente acumulado',fmtUSD(cpeAc),null,'var(--rosa)']]);
+    lineas(tCanc,[['Pagado 2027',fmtUSD(cpa27),null,'var(--green)'],['Pagado acumulado',fmtUSD(cpaAc),null,'var(--green)']]);
+    lineas(tNet,[['Ingresos netos 2027',fmtUSD(net27),null,net27<0?'var(--red)':'var(--green)'],['Ingresos netos 2026 + 2027',fmtUSD(netAc),null,netAc<0?'var(--red)':'var(--green)']]);
+    window._xTiles={
+      inv27:inv27,inv2627:inv26+inv27,a26f:a26f,a27f:a27f,a27t:a27t};
+    setTimeout(function(){try{llenarExtrasMes();}catch(e){}},0);
+  })();
   // Orden pedido por el cliente (2026-12-15), de izquierda a derecha:
   // fila 1: Resta Cobrar, Cuotas Cobradas, Gastos Mensuales, Inversion, Balance Inversion, Recupero
   // fila 2: Compromisos de Pagos, Compromisos Cancelados, Ingresos Netos, Cash Flow

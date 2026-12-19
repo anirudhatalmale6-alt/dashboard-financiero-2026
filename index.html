@@ -170,6 +170,15 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);min
 .sec-plegable::after{content:'\25B8  ver';display:inline-block;margin-left:12px;font-family:'DM Sans',sans-serif;font-size:12px;font-weight:600;letter-spacing:.5px;color:var(--gold);border:1px solid var(--border);border-radius:20px;padding:3px 10px;vertical-align:middle}
 .sec-plegable[data-open="1"]::after{content:'\25BE  ocultar'}
 .sec-plegable:hover::after{border-color:var(--gold)}
+.chart-title.sec-plegable,.panel-area-title.sec-plegable{cursor:pointer}
+/* Con la seccion cerrada todos los titulos quedan a la misma distancia */
+.main > .section-title.sec-plegable[data-open="0"]{margin-top:14px!important;margin-bottom:14px!important}
+.main > div:has(> .section-title.sec-plegable[data-open="0"]){margin-top:14px!important;margin-bottom:14px!important}
+.main > div:has(> .section-title.sec-plegable[data-open="0"]) > .section-title{margin-top:0!important;margin-bottom:0!important}
+.panel-area:has(> .panel-area-title.sec-plegable[data-open="0"]){margin-top:14px!important;margin-bottom:14px!important}
+.inv-section:has(> .section-title.sec-plegable[data-open="0"]){margin-top:14px!important;margin-bottom:14px!important;padding-top:0!important}
+.inv-section > .section-title.sec-plegable[data-open="0"]{margin:0!important}
+.charts:has(.chart-title.sec-plegable[data-open="0"]){margin-top:14px!important;margin-bottom:14px!important}
 .it-table .col-inv{color:#cbd5e1;font-weight:700}
 .it-table thead th.th-inv{color:#cbd5e1}
 .it-table .col-pesos{color:var(--blue)}
@@ -4704,6 +4713,71 @@ function setPlegable(id,abrir){
 }
 function togglePlegable(id){var b=document.getElementById(id);if(b)setPlegable(id,b.classList.contains('plegado'));}
 function abrirPlegable(id){setPlegable(id,true);}
+// TODAS las secciones de la home se pueden plegar (pedido del cliente), menos el Resumen
+// General del Mes Actual. Cada titulo queda visible con su boton "ver"; el contenido (lo que
+// hay hasta el titulo de la seccion siguiente) va dentro de un bloque que arranca cerrado.
+function armarSeccionesPlegables(){
+  if(/[?&]vendedor=/i.test(location.search))return;
+  var main=document.querySelector('.main');if(!main||main._plegArmado)return;
+  main._plegArmado=true;
+  function enMain(el){while(el&&el.parentNode&&el.parentNode!==main)el=el.parentNode;return el&&el.parentNode===main?el:null;}
+  // Secciones con el titulo directo en la pagina (o en una fila de titulo + botones de año).
+  var SEC_A=['secIngresosTotales','secResumenAnio','secDetalleIngresos','secRanking','secCuotas','secCuotasPesos','secCuotasUnif','secGastosInv','secInvBalance'];
+  // Todo lo que marca el comienzo de una seccion (para saber donde termina la anterior).
+  var corte=[];
+  ['secResumenHistorico','secAcumuladoAnual','secModulos','secVentaDolares','invSection','secGraficosIngresos'].concat(SEC_A).forEach(function(id){
+    var el=document.getElementById(id);var m=el&&enMain(el);if(m)corte.push(m);});
+  var mesActual=document.getElementById('mesActualLabel');var mm=mesActual&&enMain(mesActual);if(mm)corte.push(mm);
+  function esCorte(el){return corte.indexOf(el)>=0;}
+  function plegar(tituloEl,cuerpo,extras,wrapIn){
+    if(!tituloEl||!cuerpo.length)return;
+    if(!tituloEl.id)tituloEl.id='pleg_t_'+Math.random().toString(36).slice(2,8);
+    var wid='plegw_'+tituloEl.id;
+    var w=document.createElement('div');w.id=wid;w.className='plegado pleg-wrap';
+    cuerpo[0].parentNode.insertBefore(w,cuerpo[0]);
+    cuerpo.forEach(function(n){w.appendChild(n);});
+    var ex=[];(extras||[]).forEach(function(e){if(!e.id)e.id='pleg_x_'+Math.random().toString(36).slice(2,8);e.classList.add('plegado');ex.push(e.id);});
+    PLEG_EXTRA[wid]=ex;PLEG_TITULO[wid]=tituloEl.id;
+    tituloEl.classList.add('sec-plegable');tituloEl.setAttribute('data-open','0');tituloEl.title='Clic para ver u ocultar';
+    tituloEl.setAttribute('data-plegwrap',wid);
+    tituloEl.addEventListener('click',function(){togglePlegable(wid);});
+    (wrapIn||[]).forEach(function(c){c.setAttribute('data-plegwrap',wid);});
+  }
+  SEC_A.forEach(function(id){
+    var t=document.getElementById(id);if(!t||t.classList.contains('sec-plegable'))return;
+    var head=enMain(t);if(!head)return;
+    var cuerpo=[],n=head.nextElementSibling;
+    while(n&&!esCorte(n)){if(n.tagName!=='SCRIPT')cuerpo.push(n);n=n.nextElementSibling;}
+    // botones de año que estan en la misma fila del titulo: se ocultan con la seccion cerrada
+    var extras=head!==t?[].slice.call(head.children).filter(function(c){return c!==t&&!c.contains(t);}):[];
+    plegar(t,cuerpo,extras,[head]);
+  });
+  // Control de Cuotas a Cobrar: el titulo esta adentro del recuadro.
+  var cv=document.getElementById('secVentaDolares');
+  if(cv){var tt=cv.querySelector('.panel-area-title');
+    if(tt&&!tt.querySelector('.sec-ic')){var ic=document.createElement('img');ic.className='sec-ic';ic.alt='';ic.src='ic/clip.png';tt.insertBefore(ic,tt.firstChild);}
+    if(tt){var cu=[].slice.call(cv.children).filter(function(c){return c!==tt;});var ps=document.getElementById('panelSections');
+      plegar(tt,cu,ps?[ps]:[],[cv]);}}
+  // Ingreso de Capital vs Gastos e Inversiones: idem.
+  var iv=document.getElementById('invSection');
+  if(iv){var t2=document.getElementById('secBalanceGeneral');
+    if(t2){var cu2=[].slice.call(iv.children).filter(function(c){return c!==t2;});plegar(t2,cu2,[],[iv]);}}
+  // Grafico "Ingresos y Gastos Mensuales" (suelto, sin seccion propia).
+  var gi=document.getElementById('secGraficosIngresos');
+  if(gi){var card=gi.querySelector('.chart-card');var t3=card&&card.querySelector('.chart-title');
+    if(t3){var cu3=[].slice.call(card.children).filter(function(c){return c!==t3;});plegar(t3,cu3,[],[gi]);}}
+  // Links del menu lateral: si llevan a una seccion cerrada, la abren.
+  [].slice.call(document.querySelectorAll('a[onclick*="scrollIntoView"]')).forEach(function(a){
+    var m=String(a.getAttribute('onclick')).match(/getElementById\('([^']+)'\)\.scrollIntoView/);if(!m)return;
+    a.addEventListener('click',function(){
+      var el=document.getElementById(m[1]);if(!el)return;
+      var w=el.getAttribute('data-plegwrap')||(el.closest('[data-plegwrap]')||{getAttribute:function(){return null;}}).getAttribute('data-plegwrap');
+      var inW=el.closest('.pleg-wrap');
+      if(w)abrirPlegable(w);else if(inW)abrirPlegable(inW.id);
+    },true);
+  });
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',armarSeccionesPlegables);else armarSeccionesPlegables();
 // Mes elegido en "Resumen General del Mes Actual": 0..11 = Enero..Diciembre 2026,
 // 12..23 = Enero..Diciembre 2027.
 function mesSel(idx){return {y:idx>=12?2027:2026,m:idx%12};}

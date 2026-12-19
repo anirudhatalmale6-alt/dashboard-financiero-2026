@@ -857,6 +857,14 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);min
     <div class="it-scroll"><table class="it-table" id="ingresosTotalesTable"><tbody><tr><td colspan="9" style="text-align:center;color:var(--text3);padding:20px">Cargando datos...</td></tr></tbody></table></div>
   </div>
 
+  <h2 class="section-title" style="margin-bottom:4px" id="secResumenAnio27"><span class="dot" style="background:var(--blue)"></span>Resumen General <em>Año 2027</em></h2>
+  <div id="subtituloResumenAnio27" style="color:var(--text3);font-size:13px;margin-bottom:20px;letter-spacing:.3px"></div>
+  <div id="kpiAnio27CardsRow" style="display:flex;gap:24px;align-items:stretch;margin-bottom:18px;max-width:700px;margin-left:auto;margin-right:auto;justify-content:center">
+    <div id="kpiAnio27Left" style="display:flex;flex-direction:column;align-items:center;justify-content:center;flex:1;max-width:320px;background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:24px 20px;text-align:center"></div>
+    <div id="kpiAnio27Right" style="display:flex;flex-direction:column;align-items:center;justify-content:center;flex:1;max-width:320px;background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:24px 20px;text-align:center"></div>
+  </div>
+  <div id="kpiAnio27Row" style="display:flex;gap:8px;flex-wrap:nowrap;margin-bottom:28px;overflow-x:auto;padding-bottom:4px"></div>
+
   <h2 class="section-title" style="margin-bottom:4px" id="secResumenAnio"><span class="dot" style="background:var(--blue)"></span>Resumen General <em>Año 2026</em></h2>
   <div id="subtituloResumenAnio" style="color:var(--text3);font-size:13px;margin-bottom:20px;letter-spacing:.3px"></div>
   <div id="kpiAnioCardsRow" style="display:flex;gap:24px;align-items:stretch;margin-bottom:18px;max-width:700px;margin-left:auto;margin-right:auto;justify-content:center">
@@ -1255,7 +1263,7 @@ function emojify(root){
   });
 }
 // Icono a color al lado de cada titulo de seccion.
-var SEC_ICON={secIngresosTotales:'dollar',secResumenAnio:'calendar',secResumenHistorico:'acum',secAcumuladoAnual:'gan',
+var SEC_ICON={secIngresosTotales:'dollar',secResumenAnio:'calendar',secResumenAnio27:'tearcal',secResumenHistorico:'acum',secAcumuladoAnual:'gan',
   secDetalleIngresos:'cal',secModulos:'office',secRanking:'trophy',secCuotas:'dollar',secCuotasPesos:'coin',
   secCuotasUnif:'bal',secGastosInv:'gas',secInvBalance:'inversiones',secBalanceGeneral:'chart'};
 function secIconFor(el){
@@ -4584,6 +4592,7 @@ function renderAll(){
   updateDynamicTitles();
   renderKPIs();
   renderResumenAnio();
+  renderResumenAnio27();
   renderResumenHistorico();
   renderCurrentMonthKPIs();
   toggleCompactRankingLayout();
@@ -4722,7 +4731,7 @@ function armarSeccionesPlegables(){
   main._plegArmado=true;
   function enMain(el){while(el&&el.parentNode&&el.parentNode!==main)el=el.parentNode;return el&&el.parentNode===main?el:null;}
   // Secciones con el titulo directo en la pagina (o en una fila de titulo + botones de año).
-  var SEC_A=['secIngresosTotales','secResumenAnio','secDetalleIngresos','secRanking','secCuotas','secCuotasPesos','secCuotasUnif','secGastosInv','secInvBalance'];
+  var SEC_A=['secIngresosTotales','secResumenAnio27','secResumenAnio','secDetalleIngresos','secRanking','secCuotas','secCuotasPesos','secCuotasUnif','secGastosInv','secInvBalance'];
   // Todo lo que marca el comienzo de una seccion (para saber donde termina la anterior).
   var corte=[];
   ['secResumenHistorico','secAcumuladoAnual','secModulos','secVentaDolares','invSection','secGraficosIngresos'].concat(SEC_A).forEach(function(id){
@@ -4752,6 +4761,8 @@ function armarSeccionesPlegables(){
     var extras=head!==t?[].slice.call(head.children).filter(function(c){return c!==t&&!c.contains(t);}):[];
     plegar(t,cuerpo,extras,[head]);
   });
+  // Resumen General Año 2027 arranca abierto (el 2026 queda cerrado como el resto).
+  var t27=document.getElementById('secResumenAnio27');if(t27&&t27.getAttribute('data-plegwrap'))setPlegable(t27.getAttribute('data-plegwrap'),true);
   // Control de Cuotas a Cobrar: el titulo esta adentro del recuadro.
   var cv=document.getElementById('secVentaDolares');
   if(cv){var tt=cv.querySelector('.panel-area-title');
@@ -6399,9 +6410,14 @@ function renderResumenRange(containerId,mode){
   var container=document.getElementById(containerId);
   if(!container||!dashRaw||dashRaw.length<200)return;
   // Hide title and container when vendor filtered
-  var titleId=containerId==='kpiAnioRow'?'secResumenAnio':'secResumenHistorico';
+  // Ids de cada seccion: Año 2026, Año 2027 y Acumulado.
+  var IDS={kpiAnioRow:{t:'secResumenAnio',c:'kpiAnioCardsRow',l:'kpiAnioLeft',r:'kpiAnioRight',cob:'totCobAnio',resta:'totRestaAnio'},
+    kpiAnio27Row:{t:'secResumenAnio27',c:'kpiAnio27CardsRow',l:'kpiAnio27Left',r:'kpiAnio27Right',cob:'totCobAnio27',resta:'totRestaAnio27'},
+    kpiHistoricoRow:{t:'secResumenHistorico',c:'kpiHistoricoCardsRow',l:'kpiHistoricoLeft',r:'kpiHistoricoRight',cob:'totCobHist',resta:'totRestaHist'}}[containerId];
+  var isYear=mode==='anio'||mode==='anio27',YR=mode==='anio27'?2027:2026;
+  var titleId=IDS.t;
   var titleEl=document.getElementById(titleId);
-  var cardsRowId=containerId==='kpiAnioRow'?'kpiAnioCardsRow':'kpiHistoricoCardsRow';
+  var cardsRowId=IDS.c;
   var cardsRowEl=document.getElementById(cardsRowId);
   if(filterVendedor!=='all'){container.style.display='none';if(titleEl)titleEl.style.display='none';if(cardsRowEl)cardsRowEl.style.display='none';return;}
   container.style.display='flex';
@@ -6412,19 +6428,23 @@ function renderResumenRange(containerId,mode){
   var oldTot=container.nextElementSibling;
   if(oldTot&&oldTot.getAttribute('data-totrow')===containerId)oldTot.remove();
 
-  var cmIdx=new Date().getMonth();
-  var endMonth=mode==='anio'?cmIdx:11;
-  var colEnd=mode==='anio'?cmIdx:23;
+  var _hoy=new Date(),cmIdx=_hoy.getMonth();
+  // Año en curso: de enero al mes de hoy. Año ya terminado o que todavia no empezo: los 12 meses.
+  var endMonth=isYear?(_hoy.getFullYear()===YR?cmIdx:11):11;
+  var colStart=mode==='anio27'?12:0;
+  var colEnd=isYear?colStart+endMonth:23;
+  var cobrarStart=mode==='anio27'?12:0;
   var cobrarEnd=mode==='anio'?12:24;
+  var invTo=isYear?endMonth:23;
 
   var mesNamesUni=['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
   var uniPesosTotal=0,uniUSDTotal=0;
-  for(var mi=0;mi<=endMonth;mi++){uniPesosTotal+=dashNum(3+mi,7);uniUSDTotal+=dashNum(3+mi,8);}
+  for(var mi=0;mi<=endMonth;mi++){var _tr=(mode==='anio27'?17:3)+mi;uniPesosTotal+=dashNum(_tr,7);uniUSDTotal+=dashNum(_tr,8);}
   if(mode==='historico'){for(var mi2=15;mi2<=26&&dashRaw&&mi2<dashRaw.length;mi2++){var p27=dashNum(mi2,7),u27=dashNum(mi2,8);if(p27!==0||u27!==0){uniPesosTotal+=p27;uniUSDTotal+=u27;}}}
-  var topLabel=mode==='anio'?'Año 2026':'Acumulado';
-  var topSub=mode==='anio'?'Acumulado Ene-'+mesNamesUni[cmIdx].substr(0,3):'2025 + 2026 + 2027';
-  var leftId=containerId==='kpiAnioRow'?'kpiAnioLeft':'kpiHistoricoLeft';
-  var rightId=containerId==='kpiAnioRow'?'kpiAnioRight':'kpiHistoricoRight';
+  var topLabel=isYear?'Año '+YR:'Acumulado';
+  var topSub=isYear?'Acumulado Ene-'+mesNamesUni[endMonth].substr(0,3):'2025 + 2026 + 2027';
+  var leftId=IDS.l;
+  var rightId=IDS.r;
   var lEl=document.getElementById(leftId),rEl=document.getElementById(rightId);
   if(lEl){lEl.style.display='flex';lEl.innerHTML='<div style="font-size:11px;font-weight:700;letter-spacing:1.5px;color:var(--gold);text-transform:uppercase;margin-bottom:8px">'+topLabel+'</div><div style="font-size:10px;font-weight:700;letter-spacing:1px;color:var(--text3);text-transform:uppercase;margin-bottom:6px">'+topSub+'</div><div style="font-family:\'IBM Plex Mono\',monospace;font-size:22px;font-weight:800;color:var(--blue);line-height:1.2">'+fmtPesos(uniPesosTotal)+'</div><div style="font-size:10px;color:var(--text3);margin-top:4px">Ganancia Unificada Pesos</div><div style="width:40px;height:2px;background:var(--gold);margin:8px auto 0"></div>';}
   if(rEl){rEl.style.display='flex';rEl.innerHTML='<div style="font-size:11px;font-weight:700;letter-spacing:1.5px;color:var(--gold);text-transform:uppercase;margin-bottom:8px">'+topLabel+'</div><div style="font-size:10px;font-weight:700;letter-spacing:1px;color:var(--text3);text-transform:uppercase;margin-bottom:6px">'+topSub+'</div><div style="font-family:\'IBM Plex Mono\',monospace;font-size:22px;font-weight:800;color:var(--green);line-height:1.2">'+fmtUSD(uniUSDTotal)+'</div><div style="font-size:10px;color:var(--text3);margin-top:4px">Ganancia Unificada U$D</div><div style="width:40px;height:2px;background:var(--gold);margin:8px auto 0"></div>';}
@@ -6443,7 +6463,7 @@ function renderResumenRange(containerId,mode){
   if(martStart<0) martStart=163;
   // Find 2027 month rows in Balance sections (for historico mode)
   var soc2027=-1,mart2027=-1;
-  if(mode==='historico'){
+  if(mode==='historico'||mode==='anio27'){
     for(var ri=socStart;ri<socStart+25&&ri<dashRaw.length;ri++){
       if(dashRaw[ri]&&typeof dashRaw[ri][2]==='string'&&dashRaw[ri][2].trim().indexOf('2027')>=0){soc2027=ri+1;break;}
     }
@@ -6469,19 +6489,22 @@ function renderResumenRange(containerId,mode){
   offsets.forEach(function(o,i){
     var name=(sn[o.rng]&&typeof sn[o.rng]==='string')?sn[o.rng].trim():socDef[i];
     var usd=0,pesos=0;
-    for(var mi=0;mi<=endMonth;mi++){usd+=dv(socStart+3+mi,o.u);pesos+=dv(socStart+3+mi,o.p);}
-    if(soc2027>0){for(var mi=0;mi<12;mi++){usd+=dv(soc2027+mi,o.u);pesos+=dv(soc2027+mi,o.p);}}
+    if(mode!=='anio27'){for(var mi=0;mi<=endMonth;mi++){usd+=dv(socStart+3+mi,o.u);pesos+=dv(socStart+3+mi,o.p);}}
+    if(soc2027>0){for(var mi=0;mi<(mode==='anio27'?endMonth+1:12);mi++){usd+=dv(soc2027+mi,o.u);pesos+=dv(soc2027+mi,o.p);}}
     cards.push({name:name,icon:socIcons[i],usd:usd,pesos:pesos});
   });
   offsets.forEach(function(o,i){
     var name=(mn[o.rng]&&typeof mn[o.rng]==='string')?mn[o.rng].trim():martDef[i];
     var usd=0,pesos=0;
-    for(var mi=0;mi<=endMonth;mi++){usd+=dv(martStart+3+mi,o.u);pesos+=dv(martStart+3+mi,o.p);}
-    if(mart2027>0){for(var mi=0;mi<12;mi++){usd+=dv(mart2027+mi,o.u);pesos+=dv(mart2027+mi,o.p);}}
+    if(mode!=='anio27'){for(var mi=0;mi<=endMonth;mi++){usd+=dv(martStart+3+mi,o.u);pesos+=dv(martStart+3+mi,o.p);}}
+    if(mart2027>0){for(var mi=0;mi<(mode==='anio27'?endMonth+1:12);mi++){usd+=dv(mart2027+mi,o.u);pesos+=dv(mart2027+mi,o.p);}}
+    // TECNO y CREDITOS en 2027: segundo bloque de sus PANEL DE CONTROL (igual que el Mes Actual)
+    var _k=String(name).trim().toLowerCase(),_pc=(window._panelControl||{})[_k];
+    if(mode==='anio27'&&(_k==='tecno'||_k==='creditos')&&_pc&&_pc.y27){usd=0;pesos=0;for(var mj=0;mj<=endMonth;mj++){usd+=_pc.y27.ganUSD[mj]||0;pesos+=_pc.y27.ganPesos[mj]||0;}}
     cards.push({name:name,icon:martIcons[i],usd:usd,pesos:pesos});
   });
 
-  cards=cards.filter(function(c){return c.name&&!isExcluded(c.name);});
+  cards=cards.filter(function(c){return c.name&&!isExcluded(c.name)&&!(mode==='anio27'&&ocultoEn2027(c.name));});
 
   // Sort by unified gains (sum months)
   var ugRows=window._uniGainsRows||[];
@@ -6490,7 +6513,7 @@ function renderResumenRange(containerId,mode){
     var ur=ugRows[ui];
     if(!ur||!ur[0])continue;
     var total=0;
-    for(var mi=0;mi<=colEnd;mi++){
+    for(var mi=colStart;mi<=colEnd;mi++){
       var ugVal=ur[2+mi];
       if(typeof ugVal==='number') total+=Math.abs(ugVal);
       else if(typeof ugVal==='string'){var neg=ugVal.includes('-')?-1:1;var cl=ugVal.replace(/[^\d.,]/g,'').replace(/\./g,'').replace(',','.');var n=parseFloat(cl);if(!isNaN(n))total+=Math.abs(n*neg);}
@@ -6500,29 +6523,29 @@ function renderResumenRange(containerId,mode){
   cards.sort(function(a,b){return(uniGains[normName(b.name)]||0)-(uniGains[normName(a.name)]||0);});
 
   // Get investment data (sum months)
-  var invData=window._vendorInvestments||{};
+  var invData=(mode==='anio27'?window._vendorInvestments27:window._vendorInvestments)||{};
 
   // Get cuotas monthly data and balance
   var balData=window._vendorBalances||{};
 
   // Periodo de las cuotas cobradas: en "Año 2026" va de Enero al mes en curso;
   // en el acumulado, los 29 meses de las planillas (Ago 2025 a Dic 2027).
-  var _cobFrom=mode==='anio'?cobAbs(2026,0):0;
-  var _cobTo=mode==='anio'?cobAbs(2026,cmIdx):COB_MESES-1;
-  var _cobTotId=containerId==='kpiAnioRow'?'totCobAnio':'totCobHist';
-  var _restaFrom=mode==='anio'?cobAbs(2026,0):0;
-  var _restaTo=mode==='anio'?cobAbs(2026,11):COB_MESES-1;
-  var _restaTotId=containerId==='kpiAnioRow'?'totRestaAnio':'totRestaHist';
+  var _cobFrom=isYear?cobAbs(YR,0):0;
+  var _cobTo=isYear?cobAbs(YR,endMonth):COB_MESES-1;
+  var _cobTotId=IDS.cob;
+  var _restaFrom=isYear?cobAbs(YR,0):0;
+  var _restaTo=isYear?cobAbs(YR,11):COB_MESES-1;
+  var _restaTotId=IDS.resta;
 
   var totUSD=0,totPesos=0,totUni=0,totInv=0,totCobrarPesos=0,totCobrarUSD=0,totCobrarUnif=0,totBal=0;
   var rInfo=[];
   cards.forEach(function(c,ci){
     var invMonthly=invData[normName(c.name)]||[];
     var invVal=0;
-    for(var mi=0;mi<=colEnd;mi++){invVal+=(invMonthly[mi]||0);}
+    for(var mi=0;mi<=invTo;mi++){invVal+=(invMonthly[mi]||0);}
     var cobrarKey=normName(c.name);
     var cobPesos=0,cobUSD=0,cobUnif=0;
-    function sumRange(src){var t=0;for(var ck in src){if(normName(ck)===cobrarKey){var cm=src[ck];if(cm)for(var mi=0;mi<cobrarEnd;mi++)t+=(cm[mi]||0);break;}}return t;}
+    function sumRange(src){var t=0;for(var ck in src){if(normName(ck)===cobrarKey){var cm=src[ck];if(cm)for(var mi=cobrarStart;mi<cobrarEnd;mi++)t+=(cm[mi]||0);break;}}return t;}
     cobPesos=sumRange(window._vendorCobrarPesosMonthly||{});
     cobUSD=sumRange(window._vendorCobrarUSDMonthly||{});
     cobUnif=sumRange(window._vendorCuotasMonthly||{});
@@ -6571,24 +6594,25 @@ function renderResumenRange(containerId,mode){
   totRow.style.setProperty('--kpi-n','6');
   totRow.setAttribute('data-totrow',containerId);
   var compVal=0;
-  if(invDeudasMensuales){for(var mi=0;mi<=endMonth&&mi<invDeudasMensuales.length;mi++){compVal+=(invDeudasMensuales[mi]||0);}}
+  if(mode!=='anio27'&&invDeudasMensuales){for(var mi=0;mi<=endMonth&&mi<invDeudasMensuales.length;mi++){compVal+=(invDeudasMensuales[mi]||0);}}
   // Mismo corte que en el mes actual: falta pagar vs ya pagado, acumulado del periodo.
   var _cpR=window._cronoPagarCSV||null,compPendR=0,compPagR=0;
+  if(mode==='anio27')_cpR=_cpR&&_cpR.y27?_cpR.y27:null;
   if(_cpR&&_cpR.compPend){
     for(var mp=0;mp<=endMonth&&mp<12;mp++){compPendR+=(_cpR.compPend[mp]||0);compPagR+=(_cpR.compPag[mp]||0);}
   }else{compPendR=compVal;}
-  var perTxt=mode==='anio'?'enero a hoy':'2025 + 2026 + 2027';
-  totRow.appendChild(cobradasTotalCard(_restaTotId,mode==='anio'?'Resta Cobrar 2026':'Resta Cobrar Total','pend'));
+  var perTxt=isYear?(_hoy.getFullYear()===YR?'enero a hoy':'enero a diciembre '+YR):'2025 + 2026 + 2027';
+  totRow.appendChild(cobradasTotalCard(_restaTotId,isYear?'Resta Cobrar '+YR:'Resta Cobrar Total','pend'));
   totRow.appendChild(cobradasTotalCard(_cobTotId,
-    mode==='anio'?'Cuotas Cobradas 2026':'Cuotas Cobradas Acumulado'));
-  var perLargo=mode==='anio'?'enero a '+MESES_LARGOS[Math.min(endMonth,11)].toLowerCase()+' 2026':'enero a diciembre 2026';
+    isYear?'Cuotas Cobradas '+YR:'Cuotas Cobradas Acumulado'));
+  var perLargo=isYear?'enero a '+MESES_LARGOS[Math.min(endMonth,11)].toLowerCase()+' '+YR:'enero a diciembre 2026';
   var fuenteCompR='Planilla Admin · solapa CRONOGRAMA DE INVERSIONES, cuadro <b>COMPROMISOS DE PAGOS A INVERSORES E INVERSIONES</b>';
   function compPorMes(paid){
     var rows=[],t=0;
     for(var mp=0;mp<=endMonth&&mp<12;mp++){
       var its=((_cpR&&_cpR.compItems)?(_cpR.compItems[mp]||[]):[]).filter(function(x){return !!x.paid===paid;});
       var sm=its.reduce(function(a,x){return a+x.v;},0);if(!sm)continue;t+=sm;
-      rows.push([MESES_LARGOS[mp]+' 2026','<span class="kd-src">'+lineasItems(its)+'</span>',fmtUSD(sm)]);
+      rows.push([MESES_LARGOS[mp]+' '+(mode==='anio27'?2027:2026),'<span class="kd-src">'+lineasItems(its)+'</span>',fmtUSD(sm)]);
     }
     return {rows:rows,t:t};
   }
@@ -6610,6 +6634,11 @@ function renderResumenRange(containerId,mode){
 
 function renderResumenAnio(){renderResumenRange('kpiAnioRow','anio');var sub=document.getElementById('subtituloResumenAnio');if(sub){var h=new Date();var d=h.getDate();var m=h.getMonth();var y=h.getFullYear();var mN=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];sub.textContent='Hasta la fecha de hoy '+d+'/'+( m+1)+'/'+y;}}
 function renderResumenHistorico(){renderResumenRange('kpiHistoricoRow','historico');}
+function renderResumenAnio27(){
+  renderResumenRange('kpiAnio27Row','anio27');
+  var sub=document.getElementById('subtituloResumenAnio27');
+  if(sub){var h=new Date();sub.textContent=h.getFullYear()<2027?'Todo 2027 según lo cargado hoy en las planillas (cuotas y compromisos ya cargados). Sin PATITO ni GONZA.':'Hasta la fecha de hoy '+h.getDate()+'/'+(h.getMonth()+1)+'/'+h.getFullYear()+'. Sin PATITO ni GONZA.';}
+}
 
 function renderCurrentMonthKPIs(){
   var cmEl=document.getElementById('kpiCurrentMonth');

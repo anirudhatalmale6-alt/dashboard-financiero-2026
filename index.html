@@ -1401,6 +1401,14 @@ function renderCuotasPanel(panelKey){
     }
     if(cuotasColIdx>=0)break;
   }
+  // Columna COMISIÓN (la de MELY se descuenta de lo que resta cobrar, igual que en su planilla:
+  // comision de la venta / cantidad de cuotas, por cada cuota sin tildar).
+  var comisColIdx=-1;
+  for(var hi2=0;hi2<Math.min(5,d.raw.length);hi2++){
+    var hr2=d.raw[hi2];if(!hr2||isBoolRow(hr2))continue;
+    for(var hc2=5;hc2<=13;hc2++){if(hr2[hc2]&&typeof hr2[hc2]==='string'&&/COMISI/i.test(hr2[hc2])){comisColIdx=hc2;break;}}
+    if(comisColIdx>=0)break;
+  }
   // If header scan failed, detect cuotas column from first data row (look for small integer 1-24)
   if(cuotasColIdx<0){
     for(var di=0;di<d.raw.length;di++){
@@ -1591,7 +1599,8 @@ function renderCuotasPanel(panelKey){
       fecha:fd(fecha),costo:fv(monto),cuotas:actualCuotaCount||'',valorCuota:fv(rawCuota),rawCuota:rawCuota,
       venta:fv(rawVentaNum),restaCobrar:fv(r[rcIdx]),ganancia:fv(r[gnIdx]),cobrado:fv(r[cbIdx]),estado:estado,
       payments:payments,paymentAmts:paymentAmts,numCuotas:actualCuotaCount,
-      rawCosto:typeof monto==='number'?monto:0,rawVenta:rawVentaNum,rawResta:rawResta,rawGanancia:rawGanancia,rawCobrado:rawCobrado
+      rawCosto:typeof monto==='number'?monto:0,rawVenta:rawVentaNum,rawResta:rawResta,rawGanancia:rawGanancia,rawCobrado:rawCobrado,
+      comisCuota:(String(cfg.vendor).toUpperCase()==='MELY'&&comisColIdx>=0&&numCContract>0&&typeof r[comisColIdx]==='number')?r[comisColIdx]/numCContract:0
     });
   }
   // CUOTAS COBRADAS: la suma de los importes tildados (los que la planilla pinta de
@@ -1608,8 +1617,8 @@ function renderCuotasPanel(panelKey){
       _absOf.push(_pm?cobAbs(parseInt(_pm[3],10),parseInt(_pm[2],10)-1):(d.months&&d.months.length?-1:_mi));
     }
     var _cobM=new Array(COB_MESES),_cobNM=new Array(COB_MESES);
-    var _penM=new Array(COB_MESES),_penNM=new Array(COB_MESES);
-    for(var _z=0;_z<COB_MESES;_z++){_cobM[_z]=0;_cobNM[_z]=0;_penM[_z]=0;_penNM[_z]=0;}
+    var _penM=new Array(COB_MESES),_penNM=new Array(COB_MESES),_penBr=new Array(COB_MESES),_penCm=new Array(COB_MESES);
+    for(var _z=0;_z<COB_MESES;_z++){_cobM[_z]=0;_cobNM[_z]=0;_penM[_z]=0;_penNM[_z]=0;_penBr[_z]=0;_penCm[_z]=0;}
     var _cobTot=0,_cobN=0,_cobSheet=0;
     rows.forEach(function(rr){
       if(rr.payments){
@@ -1617,7 +1626,11 @@ function renderCuotasPanel(panelKey){
           // RESTA COBRAR: cuota del plan de esa venta que todavia no esta tildada.
           if(rr.payments[_pi]==='unpaid'){
             var _pa=_absOf[_pi],_pv=rr.paymentAmts[_pi]||0;
-            if(_pa>=0&&_pa<COB_MESES&&_pv){_penM[_pa]+=_pv;_penNM[_pa]++;}
+            // MELY: lo que resta cobrar es la cuota menos la comision de Mely de esa cuota.
+            // Igual que la planilla (fila "CUOTAS A COBRAR DESCONTANDO COMISIONES DE MELY"):
+            // a cada cuota sin tildar se le resta comision/cuotas de esa venta, sin tope.
+            var _cm=rr.comisCuota||0;
+            if(_pa>=0&&_pa<COB_MESES&&_pv){_penM[_pa]+=_pv-_cm;_penNM[_pa]++;_penBr[_pa]+=_pv;_penCm[_pa]+=_cm;}
             continue;
           }
           if(rr.payments[_pi]!=='paid')continue;
@@ -1631,7 +1644,8 @@ function renderCuotasPanel(panelKey){
     window._cuotasCobradas=window._cuotasCobradas||{};
     window._cuotasCobradas[panelKey]={vendor:cfg.vendor,currency:cfg.currency,
       total:_cobTot,n:_cobN,sheet:Math.round(_cobSheet),filas:rows.length,
-      months:_cobM,monthsN:_cobNM,pend:_penM,pendN:_penNM};
+      months:_cobM,monthsN:_cobNM,pend:_penM,pendN:_penNM,pendBruto:_penBr,pendComision:_penCm,
+      comisDesc:String(cfg.vendor).toUpperCase()==='MELY'};
     if(window.refreshCobradasCards)window.refreshCobradasCards();
   }catch(e){}
   // Cuantas ventas se leyeron de la planilla. Si hay un filtro puesto en la solapa,
@@ -1811,9 +1825,9 @@ function csvCell(s){
   if(/^-?[\s$uUsSdD ]*[\d.,]+$/.test(t)){
     var neg=t.indexOf('-')>=0;
     var cl=t.replace(/[^\d.,]/g,'');
-    if(/,\d{1,2}$/.test(cl))cl=cl.replace(/\./g,'').replace(',','.');
-    else cl=cl.replace(/\./g,'').replace(/,/g,'');
-    var n=parseFloat(cl);
+    // "$402,030.00" (formato EE.UU.) se leia como 40.203.000: ahora el ultimo separador es
+    // decimal solo si lo siguen 1 o 2 digitos, venga con punto o con coma.
+    var n=numSep(cl);
     if(!isNaN(n))return neg?-n:n;
   }
   return t;
@@ -5085,11 +5099,20 @@ function csvParse(t){
   if(row.length>1||row[0]!=='')rows.push(row);
   return rows;
 }
+// Numero de una celda de CSV sin importar el formato de la planilla: las de Argentina
+// vienen "1.234,56" y otras (como las de MELY) "1,234.56". El ultimo separador es decimal
+// solo si lo siguen 1 o 2 digitos; si no, todos son de miles.
+function numSep(cl){
+  var last=Math.max(cl.lastIndexOf('.'),cl.lastIndexOf(','));
+  if(last<0)return parseFloat(cl);
+  var dec=cl.length-last-1;
+  if(dec>=1&&dec<=2)return parseFloat(cl.slice(0,last).replace(/[.,]/g,'')+'.'+cl.slice(last+1));
+  return parseFloat(cl.replace(/[.,]/g,''));
+}
 function csvNum(s){
   s=String(s==null?'':s);
   var neg=s.indexOf('-')>=0?-1:1;
-  var cl=s.replace(/[^\d.,]/g,'').replace(/\./g,'').replace(',','.');
-  var n=parseFloat(cl);
+  var n=numSep(s.replace(/[^\d.,]/g,''));
   return isNaN(n)?0:n*neg;
 }
 function cargarCobradasCronograma(){
@@ -5528,7 +5551,10 @@ function detalleCuotasHtml(mods,from,to,kind){
     else if(k==='cronogramaPersonales')lbl='Planilla Admin · CRONOGRAMA DE INVERSIONES (cuadro CUOTAS A COBRAR INVERSIONES PERSONALES)';
     else if(pn)lbl=(pn.sheetId===SHEET_ID?'Planilla Admin':'Planilla '+mod)+' · solapa '+pn.tab;
     else lbl=k;
-    if(p||u||n)m.src.push(lbl+': '+(e.currency==='U$D'?fmtUSD(u):fmtPesos(p))+' ('+n+' cuotas)');
+    var extra='';
+    if(pend&&e.comisDesc&&e.pendBruto){var br=0,cmm=0;for(var a2=from;a2<=to&&a2<COB_MESES;a2++){br+=e.pendBruto[a2]||0;cmm+=e.pendComision[a2]||0;}
+      if(cmm){var ff=e.currency==='U$D'?fmtUSD:fmtPesos;extra=' <span style="color:var(--text3)">(cuotas '+ff(br)+' − comisión de Mely '+ff(cmm)+')</span>';}}
+    if(p||u||n)m.src.push(lbl+': '+(e.currency==='U$D'?fmtUSD(u):fmtPesos(p))+' ('+n+' cuotas)'+extra);
     m.x=m.x;
   }
   var list=Object.keys(porMod).map(function(k){return porMod[k];}).filter(function(m){return m.x||m.n;})

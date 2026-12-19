@@ -6554,8 +6554,15 @@ function renderTeamDashboard(name){
   var recPct=totInv>0&&recuperoU>0?recuperoU/totInv*100:0;
   h+=vdCard({icon:'rec',title:'Recupero de Inversión',color:PURP,main:fmtUSD(recuperoU),mainColor:vc(recuperoU,PURP),
     pills:[{k:'Invertido',v:fmtUSD(totInv),c:SLATE}],bar:{pct:recPct,label:Math.round(recPct)+'% de lo invertido ya recuperado'}});
-  h+=vdCard({icon:'pend',title:'Cuotas Pendientes',color:CYAN,main:fmtUSD(restaU),
-    pills:[{k:'Resta $',v:fmtPesos(restaP),c:BLUE},{k:'Caja',v:fmtUSD(cajaU),c:GOLD}],foot:'resta cobrar en dólares'});
+  // RESTA COBRAR ACUMULADO (antes "Cuotas Pendientes", que copiaba una celda de DASHBOARD MARTIN
+  // sin comision ni partes de socios): mismo calculo que la home y que el cuadro mes a mes =
+  // todas las cuotas sin tildar de agosto 2025 a diciembre 2027.
+  var ra=cobradasPorModulo(0,COB_MESES-1,'pend')[nn]||{pesos:0,usd:0,unif:0};
+  var ra25=(cobradasPorModulo(0,cobAbs(2026,0)-1,'pend')[nn]||{unif:0}).unif;
+  var ra27=(cobradasPorModulo(cobAbs(2027,0),COB_MESES-1,'pend')[nn]||{unif:0}).unif;
+  h+=vdCard({icon:'pend',title:'Resta Cobrar Acumulado',color:CYAN,main:fmtUSD(ra.unif),
+    pills:[pz(ra.pesos),pu(ra.usd),{k:'Caja',v:fmtUSD(cajaU),c:GOLD}],
+    foot:(ra25>=0.5?'2025 vencidas '+fmtUSD(ra25)+' + ':'')+'2026 '+fmtUSD(totCobUnif)+' + 2027 '+fmtUSD(ra27)});
   h+='</div>';
   // 4) Detalle mensual: grafico + tabla
   h+='<h2 class="section-title" style="margin-bottom:16px"><span class="dot" style="background:var(--purple)"></span>Detalle <em>Mensual</em> 2026</h2>';

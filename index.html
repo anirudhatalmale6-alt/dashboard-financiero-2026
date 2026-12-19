@@ -3331,6 +3331,23 @@ function renderInvBalanceCards(){
     nItems++;
   }
 
+  // CUOTAS A COBRAR DE VENTAS: en vez de copiar la solapa BALANCE (que sale de los cuadros de
+  // DASHBOARD MARTIN), se usa el mismo calculo que RESTA COBRAR TOTAL: todas las cuotas sin
+  // tildar de cada planilla (MELY sin comision, OSITO 50%, PATITO/GONZA capital + 50% de la
+  // ganancia), pesos a dolares con la cotizacion de cada mes. Pedido del cliente: el mas preciso.
+  var deltaCuotas=0,cuotasDash=null;
+  (function(){
+    var cat=null;categories.forEach(function(c){var t=c.title.toUpperCase();if(t.indexOf('CUOTAS')>=0&&t.indexOf('VENTA')>=0)cat=c;});
+    if(!cat||typeof cobradasPorModulo!=='function'||!window._cuotasCobradas)return;
+    var pm=cobradasPorModulo(0,COB_MESES-1,'pend'),p=0,u=0,x=0;
+    for(var k in pm){if(isExcluded(k))continue;p+=pm[k].pesos;u+=pm[k].usd;x+=pm[k].unif;}
+    if(!x)return;
+    var antes=cat.items.reduce(function(sm,it){return sm+it.usd;},0);
+    cat.items=[{name:'Acumuladas en Dólares',usd:u,pesos:0},{name:'Acumulado en Pesos unificado a Dólares',usd:x-u,pesos:p}];
+    cat.nota='Calculado por el dash desde todas las planillas (igual que Resta Cobrar Total). En tu solapa BALANCE figura '+fvClean(antes)+'.';
+    deltaCuotas=x-antes;cuotasDash=x;
+  })();
+  var totalHoja=totalUSD;totalUSD=totalUSD+deltaCuotas;
   // Format USD with clean typography
   function fvClean(v){
     var abs=Math.abs(Math.round(v));
@@ -3363,6 +3380,7 @@ function renderInvBalanceCards(){
       if(item.pesos)html+='<span style="display:block;font-size:10px;color:var(--text3)">'+fp(item.pesos)+'</span>';
       html+='</span></div>';
     });
+    if(cat.nota)html+='<div style="padding:7px 16px;font-size:10px;color:var(--text3);line-height:1.5">'+cat.nota+'</div>';
     html+='</div>';
   });
   // Control de completitud: cuantos conceptos se leyeron y si la suma cierra con
@@ -3370,6 +3388,7 @@ function renderInvBalanceCards(){
   var sumaItems=0;
   categories.forEach(function(c){c.items.forEach(function(it){sumaItems+=it.usd;});});
   var dif=Math.round(sumaItems-totalUSD);
+  if(deltaCuotas){html+='<div style="font-size:10px;color:var(--text3);margin:4px 2px 6px;line-height:1.5">Total Patrimonio: total de tu solapa '+fvClean(totalHoja)+' con Cuotas a Cobrar de Ventas recalculado ('+(deltaCuotas>=0?'+':'')+fvClean(deltaCuotas)+').</div>';}
   html+='<div style="background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:10px 14px;margin-top:4px;font-size:10px;color:var(--text3);line-height:1.6">';
   html+='<b style="color:var(--text2)">'+nItems+'</b> conceptos leídos de la solapa · Suma <b style="color:var(--text2)">'+fvClean(sumaItems)+'</b> · Total de la planilla <b style="color:var(--text2)">'+fvClean(totalUSD)+'</b>';
   html+=' · '+(Math.abs(dif)<2?'<span style="color:var(--green);font-weight:700">✓ coincide</span>':'<span style="color:var(--red);font-weight:700">⚠ diferencia '+fvClean(dif)+'</span>');
@@ -5457,10 +5476,11 @@ window.refreshCobradasCards=function(){
     window._cobTotInfo[tid2]={mods:t.mods,from:t.from,to:t.to,kind:t.kind};
   }
   refrescarDetallesAbiertos();
-  // Cuotas a Cobrar vs Compromisos tambien depende de las planillas que llegan despues.
+  // Cuotas a Cobrar vs Compromisos y el Balance de Inversion (Cuotas a Cobrar de Ventas)
+  // tambien dependen de las planillas que llegan despues.
   if(filterVendedor==='all'){
     clearTimeout(window._cvcT);
-    window._cvcT=setTimeout(function(){try{renderCuotasCardsUnif();renderChartCuotasUnif();}catch(e){}},300);
+    window._cvcT=setTimeout(function(){try{renderCuotasCardsUnif();renderChartCuotasUnif();}catch(e){}try{renderInvBalanceCards();}catch(e){}},300);
   }
   // CASH FLOW del Mes Actual: cuotas cobradas del mes - compromisos de pagos del mes.
   var cf=document.getElementById('cashFlowMes');

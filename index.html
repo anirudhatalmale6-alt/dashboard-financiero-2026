@@ -3361,10 +3361,10 @@ function renderInvBalanceCards(){
     lst.forEach(function(k){var d=pm[k],info=porMod[k]||{name:k,src:[]};
       dt+='<tr style="border-top:1px solid rgba(255,255,255,.05)"><td style="padding:6px 0;font-weight:700;color:var(--text)">'+modIcon(info.name)+' '+info.name
         +'<div style="font-weight:400;color:var(--text3);font-size:10px;line-height:1.45">'+info.src.join('<br>')+'</div></td>'
-        +'<td style="text-align:right;color:var(--green);vertical-align:top;padding-top:6px">'+fvClean(d.usd)+'</td>'
-        +'<td style="text-align:right;color:var(--blue);vertical-align:top;padding-top:6px">'+fp(d.pesos)+'</td>'
-        +'<td style="text-align:right;color:var(--cyan);font-weight:700;vertical-align:top;padding-top:6px">'+fvClean(d.unif)+'</td></tr>';});
-    dt+='<tr style="border-top:2px solid var(--cyan);font-weight:800"><td style="padding:6px 0">TOTAL</td><td style="text-align:right;color:var(--green)">'+fvClean(u)+'</td><td style="text-align:right;color:var(--blue)">'+fp(p)+'</td><td style="text-align:right;color:var(--cyan)">'+fvClean(x)+'</td></tr>';
+        +'<td style="text-align:right;color:var(--green);vertical-align:top;padding:6px 0 0 10px;white-space:nowrap">'+fvClean(d.usd)+'</td>'
+        +'<td style="text-align:right;color:var(--blue);vertical-align:top;padding:6px 0 0 10px;white-space:nowrap">'+fp(d.pesos)+'</td>'
+        +'<td style="text-align:right;color:var(--cyan);font-weight:700;vertical-align:top;padding:6px 0 0 10px;white-space:nowrap">'+fvClean(d.unif)+'</td></tr>';});
+    dt+='<tr style="border-top:2px solid var(--cyan);font-weight:800"><td style="padding:6px 0">TOTAL</td><td style="text-align:right;color:var(--green);white-space:nowrap;padding-left:10px">'+fvClean(u)+'</td><td style="text-align:right;color:var(--blue);white-space:nowrap;padding-left:10px">'+fp(p)+'</td><td style="text-align:right;color:var(--cyan);white-space:nowrap;padding-left:10px">'+fvClean(x)+'</td></tr>';
     dt+='</table><div style="font-size:10px;color:var(--text3);margin-top:6px;line-height:1.5">Acumuladas en Dólares = columna Dólares. Acumulado en Pesos unificado = columna Pesos pasada a dólares con la cotización del mes de cada cuota. Son las cuotas con importe que todavía no están tildadas, de agosto 2025 a diciembre 2027. OSITO al 50%; PATITO y GONZA capital + 50% de la ganancia.</div></details>';
     cat.detalle=dt;
     deltaCuotas=x-antes;cuotasDash=x;
@@ -3377,7 +3377,7 @@ function renderInvBalanceCards(){
     return (v<0?'-':'')+'U$D '+formatted;
   }
 
-  var html='<div style="max-width:560px;margin:0 auto">';
+  var html='<div style="max-width:680px;margin:0 auto">';
   // Total KPI
   html+='<div style="background:var(--surface);border:2px solid var(--gold);border-radius:14px;padding:18px 24px;text-align:center;margin-bottom:20px">';
   html+='<div style="font-size:10px;font-weight:700;color:var(--gold);text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px">Total Patrimonio</div>';

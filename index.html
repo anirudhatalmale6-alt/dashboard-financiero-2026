@@ -5452,6 +5452,25 @@ function cobradasCardHtml(modKey,from,to,totId,kind,label){
   h+='</div>';
   return h;
 }
+// Tarjeta RESTA COBRAR de cada modulo en el Mes Actual: el mes elegido, todo 2027 y el
+// acumulado (todo lo que falta cobrar en las planillas). En MELY los importes ya vienen sin
+// la comision de Mely. Cada bloque es un nodo data-cobmod, asi refreshCobradasCards lo llena.
+function restaTripleHtml(modKey,mesAbs,mostrar27){
+  function blq(from,to,totId,label,first){
+    var h='<div data-cobmod="'+modKey+'" data-cobfrom="'+from+'" data-cobto="'+to+'" data-cobtot="'+totId+'" data-cobkind="pend"'
+      +(first?'':' style="margin-top:5px;padding-top:5px;border-top:1px dashed var(--border)"')+'>';
+    h+='<div class="vc-label-cobrada" style="font-size:'+(first?'10':'9')+'px;font-weight:700;color:var(--cyan);text-transform:uppercase;letter-spacing:.3px;margin-bottom:2px">'+(first?miniIco('cob'):'')+label+'</div>';
+    h+='<div class="vc-cobp" style="font-family:\'IBM Plex Mono\',monospace;font-size:11px;font-weight:700;color:var(--blue);line-height:1.35">'+fmtPesos(0)+'</div>';
+    h+='<div class="vc-cobu" style="font-family:\'IBM Plex Mono\',monospace;font-size:11px;font-weight:700;color:var(--green);line-height:1.35">'+fmtUSD(0)+'</div>';
+    h+='<div class="vc-cobuni" style="font-family:\'IBM Plex Mono\',monospace;font-size:11px;font-weight:700;color:var(--gold);line-height:1.35">'+fmtUSD(0)+'</div>';
+    return h+'</div>';
+  }
+  var h='<div style="background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:7px 8px;text-align:center">';
+  h+=blq(mesAbs,mesAbs,'totRestaMes','Resta Cobrar Mes',true);
+  if(mostrar27)h+=blq(cobAbs(2027,0),cobAbs(2027,11),'totRestaCol27','Resta Cobrar 2027',false);
+  h+=blq(0,COB_MESES-1,'totRestaColAcum','Resta Cobrar Acumulado',false);
+  return h+'</div>';
+}
 // La tarjeta grande de total que va abajo de cada seccion.
 // Una tarjeta de total. o = {label, color, value, valueColor, idValue,
 // lines:[{k, v, c, id}], note, idNote}. Los id permiten que refreshCobradasCards()
@@ -5748,7 +5767,7 @@ function renderModuleKPIs(){
     colHtml+='</div>';
     // RESTA COBRAR del mes: cuotas de ese mes que todavia no estan tildadas en la
     // planilla del modulo (antes era "Cuotas a Cobrar" y salia de DASHBOARD MARTIN).
-    colHtml+=cobradasCardHtml(normName(c.name),_cobAbsMes,_cobAbsMes,'totRestaMes','pend','Resta Cobrar Mes');
+    colHtml+=restaTripleHtml(normName(c.name),_cobAbsMes,!ocultoEn2027(c.name));
     // CUOTAS COBRADAS del mes elegido arriba (un solo mes).
     colHtml+=cobradasCardHtml(normName(c.name),_cobAbsMes,_cobAbsMes,'totCobMes');
     // BALANCE INVERSION MES = cuotas cobradas del mes (unificadas a U$D) menos la
@@ -5800,6 +5819,12 @@ function renderModuleKPIs(){
   var compTotMes=(compPend||0)+(compPag||0);
 
   var tResta=cobradasTotalCard('totRestaMes','Resta Cobrar del Mes','pend');
+  (function(){
+    var ex=document.createElement('div');ex.className='kpi-lines';ex.style.marginTop='6px';
+    ex.innerHTML='<div class="kpi-line"><span>Resta 2027</span><span id="totRestaCol27_uni" style="color:var(--cyan)">'+fmtUSD(0)+'</span></div>'
+      +'<div class="kpi-line"><span>Resta acumulado</span><span id="totRestaColAcum_uni" style="color:var(--cyan)">'+fmtUSD(0)+'</span></div>';
+    var btn=tResta.querySelector('.kpi-det-btn');tResta.insertBefore(ex,btn||null);
+  })();
   var tCob=cobradasTotalCard('totCobMes','Cuotas Cobradas del Mes');
   var tComp=kpiTile({icon:'fact',label:'Compromisos de Pagos',color:'var(--rosa)',
     value:fmtUSD(compPend),valueColor:kpiColor(compPend,'var(--rosa)'),

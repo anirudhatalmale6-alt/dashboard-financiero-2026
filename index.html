@@ -1350,6 +1350,20 @@ function buildCuotasPanels(){
 }
 
 // Generic cuotas panel render function — auto-detects column layout and interleaved rows
+// Parte de cada cuota que le entra a Martin (pedido del cliente):
+// OSITO = 50% de la cuota completa. PATITO y GONZA = el capital invertido mas el 50% de la
+// ganancia de esa venta, o sea (costo + ganancia/2) / venta de cada cuota. El resto, 100%.
+function partePara(vendor,venta,costo,ganancia){
+  if(vendor==='OSITO')return 0.5;
+  if(vendor==='PATITO'||vendor==='GONZA'){
+    if(!(venta>0))return 1;
+    var gn=ganancia!=null?ganancia:(venta-costo);
+    var f=(costo+0.5*gn)/venta;
+    return isFinite(f)?Math.max(0,Math.min(1,f)):1;
+  }
+  return 1;
+}
+var AJUSTE_TXT={MELY:'comisión de Mely',OSITO:'50% del socio',PATITO:'parte del socio (50% de la ganancia)',GONZA:'parte del socio (50% de la ganancia)'};
 function renderCuotasPanel(panelKey){
   var cfg=null;
   for(var i=0;i<CUOTAS_PANELS.length;i++){if(CUOTAS_PANELS[i].key===panelKey){cfg=CUOTAS_PANELS[i];break;}}
@@ -1600,7 +1614,8 @@ function renderCuotasPanel(panelKey){
       venta:fv(rawVentaNum),restaCobrar:fv(r[rcIdx]),ganancia:fv(r[gnIdx]),cobrado:fv(r[cbIdx]),estado:estado,
       payments:payments,paymentAmts:paymentAmts,numCuotas:actualCuotaCount,
       rawCosto:typeof monto==='number'?monto:0,rawVenta:rawVentaNum,rawResta:rawResta,rawGanancia:rawGanancia,rawCobrado:rawCobrado,
-      comisCuota:(String(cfg.vendor).toUpperCase()==='MELY'&&comisColIdx>=0&&numCContract>0&&typeof r[comisColIdx]==='number')?r[comisColIdx]/numCContract:0
+      comisCuota:(String(cfg.vendor).toUpperCase()==='MELY'&&comisColIdx>=0&&numCContract>0&&typeof r[comisColIdx]==='number')?r[comisColIdx]/numCContract:0,
+      parte:partePara(String(cfg.vendor).toUpperCase(),rawVentaNum,typeof monto==='number'?monto:0,typeof r[gnIdx]==='number'?r[gnIdx]:null)
     });
   }
   // CUOTAS COBRADAS: la suma de los importes tildados (los que la planilla pinta de
@@ -1630,16 +1645,17 @@ function renderCuotasPanel(panelKey){
             // MELY: lo que resta cobrar es la cuota menos la comision de Mely de esa cuota.
             // Igual que la planilla (fila "CUOTAS A COBRAR DESCONTANDO COMISIONES DE MELY"):
             // a cada cuota sin tildar se le resta comision/cuotas de esa venta, sin tope.
-            var _cm=rr.comisCuota||0;
-            if(_pa>=0&&_pa<COB_MESES&&_pv){_penM[_pa]+=_pv-_cm;_penNM[_pa]++;_penBr[_pa]+=_pv;_penCm[_pa]+=_cm;}
+            // Despues se toma la parte de Martin (OSITO 50%, PATITO/GONZA capital + 50% ganancia).
+            var _net=(_pv-(rr.comisCuota||0))*(rr.parte==null?1:rr.parte);
+            if(_pa>=0&&_pa<COB_MESES&&_pv){_penM[_pa]+=_net;_penNM[_pa]++;_penBr[_pa]+=_pv;_penCm[_pa]+=_pv-_net;}
             continue;
           }
           if(rr.payments[_pi]!=='paid')continue;
           var _amt=rr.paymentAmts[_pi]||0,_a=_absOf[_pi];
           // MELY: lo cobrado para Martin es la cuota menos la comision de Mely de esa cuota.
-          var _cc=rr.comisCuota||0;
-          _cobTot+=_amt-_cc;_cobN++;
-          if(_a>=0&&_a<COB_MESES){_cobM[_a]+=_amt-_cc;_cobNM[_a]++;_cobBr[_a]+=_amt;_cobCm[_a]+=_cc;}
+          var _netC=(_amt-(rr.comisCuota||0))*(rr.parte==null?1:rr.parte);
+          _cobTot+=_netC;_cobN++;
+          if(_a>=0&&_a<COB_MESES){_cobM[_a]+=_netC;_cobNM[_a]++;_cobBr[_a]+=_amt;_cobCm[_a]+=_amt-_netC;}
         }
       }
       _cobSheet+=(rr.rawCobrado||0);
@@ -1648,7 +1664,7 @@ function renderCuotasPanel(panelKey){
     window._cuotasCobradas[panelKey]={vendor:cfg.vendor,currency:cfg.currency,
       total:_cobTot,n:_cobN,sheet:Math.round(_cobSheet),filas:rows.length,
       months:_cobM,monthsN:_cobNM,pend:_penM,pendN:_penNM,pendBruto:_penBr,pendComision:_penCm,monthsBruto:_cobBr,monthsComision:_cobCm,
-      comisDesc:String(cfg.vendor).toUpperCase()==='MELY'};
+      comisDesc:!!AJUSTE_TXT[String(cfg.vendor).toUpperCase()],ajusteTxt:AJUSTE_TXT[String(cfg.vendor).toUpperCase()]||''};
     if(window.refreshCobradasCards)window.refreshCobradasCards();
   }catch(e){}
   // Cuantas ventas se leyeron de la planilla. Si hay un filtro puesto en la solapa,
@@ -5588,7 +5604,7 @@ function detalleCuotasHtml(mods,from,to,kind){
     var extra='';
     var BR=pend?e.pendBruto:e.monthsBruto,CM=pend?e.pendComision:e.monthsComision;
     if(e.comisDesc&&BR&&CM){var br=0,cmm=0;for(var a2=from;a2<=to&&a2<COB_MESES;a2++){br+=BR[a2]||0;cmm+=CM[a2]||0;}
-      if(cmm){var ff=e.currency==='U$D'?fmtUSD:fmtPesos;extra=' <span style="color:var(--text3)">(cuotas '+ff(br)+' − comisión de Mely '+ff(cmm)+')</span>';}}
+      if(cmm){var ff=e.currency==='U$D'?fmtUSD:fmtPesos;extra=' <span style="color:var(--text3)">(cuotas '+ff(br)+' − '+(e.ajusteTxt||'comisión de Mely')+' '+ff(cmm)+')</span>';}}
     if(p||u||n)m.src.push(lbl+': '+(e.currency==='U$D'?fmtUSD(u):fmtPesos(p))+' ('+n+' cuotas)'+extra);
     m.x=m.x;
   }

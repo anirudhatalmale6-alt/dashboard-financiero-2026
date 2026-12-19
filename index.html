@@ -1272,6 +1272,7 @@ function secIconFor(el){
   if(t.indexOf('mes actual')>=0||/^mes\b/.test(t.trim()))return 'tearcal';
   if(t.indexOf('balance acumulado')>=0)return 'bal';
   if(t.indexOf('balance anual')>=0)return 'office';
+  if(t.indexOf('mes a mes')>=0&&t.indexOf('cobrar')>=0)return 'cob';
   if(t.indexOf('detalle mensual')>=0)return 'acum';
   if(/^año\s/.test(t.trim()))return 'calendar';
   return null;
@@ -6265,6 +6266,52 @@ function cargarGastosVendedor(key){
   }).catch(function(e){console.log('Gastos '+tab+':',e);}).then(function(){st.loading=false;});
   return st.promise;
 }
+// Cuadro "Ingresos de cuotas a cobrar mes a mes" del dashboard de cada modulo: lo que falta
+// cobrar (cuotas con importe sin tildar) en cada mes, en pesos, dolares y unificado. Con las
+// mismas reglas que el resto del dash: MELY sin la comision de Mely, OSITO 50%, PATITO y GONZA
+// capital + 50% de la ganancia. Los meses ya pasados que siguen sin cobrar se marcan vencidos.
+function vdIngresosCuotasHtml(key,name){
+  var hoy=new Date(),aHoy=cobAbs(hoy.getFullYear(),hoy.getMonth());
+  var oculto27=ocultoEn2027(name);
+  var filas=[],tp=0,tu=0,tx=0,tn=0;
+  for(var a=0;a<COB_MESES;a++){
+    var y=2025+Math.floor((a+7)/12),m=(a+7)%12;
+    if(oculto27&&y===2027)continue;
+    var d=(cobradasPorModulo(a,a,'pend')[key])||{pesos:0,usd:0,unif:0,n:0};
+    if(!d.pesos&&!d.usd&&!d.n)continue;
+    tp+=d.pesos;tu+=d.usd;tx+=d.unif;tn+=d.n;
+    var est=a<aHoy?'<span style="color:var(--red)">vencida</span>':(a===aHoy?'<span style="color:var(--gold)">este mes</span>':'<span style="color:var(--text3)">a cobrar</span>');
+    filas.push({mes:MESES_LARGOS[m]+' '+y,d:d,est:est,actual:a===aHoy});
+  }
+  var tdS='padding:8px 10px;text-align:right;font-family:\'IBM Plex Mono\',monospace;font-size:12px';
+  var h='<h2 class="section-title" style="margin:28px 0 6px"><span class="dot" style="background:var(--cyan)"></span>Ingresos de <em>Cuotas a Cobrar</em> mes a mes</h2>';
+  var regla={'mely':' Ya sin la comisión de Mely.','osito s.r.l':' Tu 50% de cada cuota.','patito s.a':' Tu parte: capital + 50% de la ganancia.','gonza':' Tu parte: capital + 50% de la ganancia.'}[key]||'';
+  h+='<div style="color:var(--text3);font-size:12px;margin-bottom:12px">Lo que te va a ingresar de las cuotas que todavía no están tildadas en la planilla de '+name+', mes por mes. Los pesos se pasan a dólares con la cotización de cada mes.'+regla+(oculto27?' (2027 oculto)':'')+'</div>';
+  if(!filas.length){
+    var cargando=!window._cuotasCobradas||!Object.keys(window._cuotasCobradas).length;
+    return h+'<div style="background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:16px;text-align:center;color:var(--text3);font-size:13px;margin-bottom:24px">'+(cargando?'Leyendo planillas…':'No hay cuotas pendientes de cobro en la planilla.')+'</div>';
+  }
+  h+='<div style="background:var(--surface);border:1px solid var(--border);border-radius:12px;overflow-x:auto;margin-bottom:24px"><table style="width:100%;border-collapse:collapse">';
+  h+='<thead><tr style="background:var(--surface2)">'
+    +['Mes','Pesos','Dólares','Unificado U$D','Cuotas',''].map(function(x,i){return '<th style="padding:9px 10px;font-size:10px;text-transform:uppercase;letter-spacing:.8px;color:var(--text3);text-align:'+(i===0||i===5?'left':'right')+'">'+x+'</th>';}).join('')+'</tr></thead><tbody>';
+  filas.forEach(function(f){
+    h+='<tr style="border-top:1px solid rgba(255,255,255,.05)'+(f.actual?';background:rgba(212,168,83,.08)':'')+'">'
+      +'<td style="padding:8px 10px;font-weight:600;font-size:12px">'+f.mes+'</td>'
+      +'<td style="'+tdS+';color:var(--blue)">'+fmtPesos(f.d.pesos)+'</td>'
+      +'<td style="'+tdS+';color:var(--green)">'+fmtUSD(f.d.usd)+'</td>'
+      +'<td style="'+tdS+';color:var(--cyan);font-weight:700">'+fmtUSD(f.d.unif)+'</td>'
+      +'<td style="'+tdS+';color:var(--text2)">'+f.d.n+'</td>'
+      +'<td style="padding:8px 10px;font-size:11px">'+f.est+'</td></tr>';
+  });
+  h+='<tr style="border-top:2px solid var(--cyan);background:rgba(34,211,238,.06)">'
+    +'<td style="padding:10px;font-weight:800;color:var(--cyan)">TOTAL</td>'
+    +'<td style="'+tdS+';font-weight:800;color:var(--blue)">'+fmtPesos(tp)+'</td>'
+    +'<td style="'+tdS+';font-weight:800;color:var(--green)">'+fmtUSD(tu)+'</td>'
+    +'<td style="'+tdS+';font-weight:800;color:var(--cyan)">'+fmtUSD(tx)+'</td>'
+    +'<td style="'+tdS+';font-weight:800">'+tn+'</td><td></td></tr>';
+  h+='</tbody></table></div>';
+  return h;
+}
 // Copia la tarjeta del modulo de la seccion "Módulos de Negocio / Balance Anual" de la home
 // dentro del dashboard individual. Es la misma tarjeta (mismos numeros), sin el zoom de la home.
 function ponerBalanceEnDashboard(name){
@@ -6425,6 +6472,8 @@ function renderTeamDashboard(name){
   for(var so=0;so<12;so++)h+='<option value="'+so+'"'+(so===cmIdx?' selected':'')+'>'+meses[so]+(so===curReal?' (actual)':'')+'</option>';
   h+='</select></div>';
   h+=seis('mes');
+  // 1b) Lo que va a ingresar de cuotas a cobrar, mes a mes (pedido del cliente).
+  h+=vdIngresosCuotasHtml(nn,name);
   // 2) Año
   h+='<h2 class="section-title" style="margin-bottom:16px"><span class="dot" style="background:var(--blue)"></span>Año <em>2026</em> <span style="font-size:11px;color:var(--text3);font-weight:400">(Ene - '+meses[anioIdx]+')</span></h2>';
   h+=seis('anio');

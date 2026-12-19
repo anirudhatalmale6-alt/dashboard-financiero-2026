@@ -3346,6 +3346,27 @@ function renderInvBalanceCards(){
     var antes=cat.items.reduce(function(sm,it){return sm+it.usd;},0);
     cat.items=[{name:'Acumuladas en Dólares',usd:u,pesos:0},{name:'Acumulado en Pesos unificado a Dólares',usd:x-u,pesos:p}];
     cat.nota='Calculado por el dash desde todas las planillas (igual que Resta Cobrar Total). En tu solapa BALANCE figura '+fvClean(antes)+'.';
+    // Detalle de donde sale cada numero: por modulo, con sus planillas y solapas.
+    var PAN={};(typeof CUOTAS_PANELS!=='undefined'?CUOTAS_PANELS:[]).forEach(function(pp){PAN[pp.key]=pp;});
+    var src=window._cuotasCobradas,porMod={};
+    for(var kk in src){var e=src[kk];if(!e||!e.pend)continue;
+      var mod=CUOTAS_VENDOR_A_MODULO[String(e.vendor).toUpperCase()]||e.vendor,key=cobNorm(mod);if(isExcluded(key))continue;
+      var tot=e.pend.reduce(function(a2,b2){return a2+b2;},0);if(!tot)continue;
+      var pn=PAN[kk],lbl=kk==='cronogramaInversiones'?'Admin · CRONOGRAMA DE INVERSIONES (cuadro CUOTAS A COBRAR)':(pn?((pn.sheetId===SHEET_ID?'Admin':'planilla '+mod)+' · '+pn.tab):kk);
+      (porMod[key]=porMod[key]||{name:mod,src:[]}).src.push(lbl+': '+(e.currency==='U$D'?fvClean(tot):fp(tot))+({MELY:' (ya sin la comisión de Mely)',OSITO:' (tu 50%)',PATITO:' (tu parte: capital + 50% de la ganancia)',GONZA:' (tu parte: capital + 50% de la ganancia)'}[String(e.vendor).toUpperCase()]||''));}
+    var dt='<details style="padding:4px 16px 10px"><summary style="cursor:pointer;font-size:11px;font-weight:700;color:var(--cyan)">¿De dónde sale cada número?</summary>';
+    dt+='<table style="width:100%;border-collapse:collapse;margin-top:8px;font-size:11px">';
+    dt+='<tr style="color:var(--text3);font-size:9.5px;text-transform:uppercase;letter-spacing:.5px"><td style="padding:4px 0">Módulo</td><td style="text-align:right">Dólares</td><td style="text-align:right">Pesos</td><td style="text-align:right">Unificado</td></tr>';
+    var lst=Object.keys(pm).filter(function(k){return !isExcluded(k)&&(pm[k].unif||pm[k].pesos||pm[k].usd);}).sort(function(a2,b2){return pm[b2].unif-pm[a2].unif;});
+    lst.forEach(function(k){var d=pm[k],info=porMod[k]||{name:k,src:[]};
+      dt+='<tr style="border-top:1px solid rgba(255,255,255,.05)"><td style="padding:6px 0;font-weight:700;color:var(--text)">'+modIcon(info.name)+' '+info.name
+        +'<div style="font-weight:400;color:var(--text3);font-size:10px;line-height:1.45">'+info.src.join('<br>')+'</div></td>'
+        +'<td style="text-align:right;color:var(--green);vertical-align:top;padding-top:6px">'+fvClean(d.usd)+'</td>'
+        +'<td style="text-align:right;color:var(--blue);vertical-align:top;padding-top:6px">'+fp(d.pesos)+'</td>'
+        +'<td style="text-align:right;color:var(--cyan);font-weight:700;vertical-align:top;padding-top:6px">'+fvClean(d.unif)+'</td></tr>';});
+    dt+='<tr style="border-top:2px solid var(--cyan);font-weight:800"><td style="padding:6px 0">TOTAL</td><td style="text-align:right;color:var(--green)">'+fvClean(u)+'</td><td style="text-align:right;color:var(--blue)">'+fp(p)+'</td><td style="text-align:right;color:var(--cyan)">'+fvClean(x)+'</td></tr>';
+    dt+='</table><div style="font-size:10px;color:var(--text3);margin-top:6px;line-height:1.5">Acumuladas en Dólares = columna Dólares. Acumulado en Pesos unificado = columna Pesos pasada a dólares con la cotización del mes de cada cuota. Son las cuotas con importe que todavía no están tildadas, de agosto 2025 a diciembre 2027. OSITO al 50%; PATITO y GONZA capital + 50% de la ganancia.</div></details>';
+    cat.detalle=dt;
     deltaCuotas=x-antes;cuotasDash=x;
   })();
   var totalHoja=totalUSD;totalUSD=totalUSD+deltaCuotas;
@@ -3382,6 +3403,7 @@ function renderInvBalanceCards(){
       html+='</span></div>';
     });
     if(cat.nota)html+='<div style="padding:7px 16px;font-size:10px;color:var(--text3);line-height:1.5">'+cat.nota+'</div>';
+    if(cat.detalle)html+=cat.detalle;
     html+='</div>';
   });
   // Control de completitud: cuantos conceptos se leyeron y si la suma cierra con
@@ -5819,7 +5841,7 @@ function renderModuleKPIs(){
     colHtml+='</div>';
     // RESTA COBRAR del mes: cuotas de ese mes que todavia no estan tildadas en la
     // planilla del modulo (antes era "Cuotas a Cobrar" y salia de DASHBOARD MARTIN).
-    colHtml+=restaTripleHtml(normName(c.name),_cobAbsMes,!ocultoEn2027(c.name));
+    colHtml+=restaTripleHtml(normName(c.name),_cobAbsMes,true);
     // CUOTAS COBRADAS del mes elegido arriba (un solo mes).
     colHtml+=cobradasCardHtml(normName(c.name),_cobAbsMes,_cobAbsMes,'totCobMes');
     // BALANCE INVERSION MES = cuotas cobradas del mes (unificadas a U$D) menos la

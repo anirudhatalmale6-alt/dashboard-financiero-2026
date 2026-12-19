@@ -1415,6 +1415,14 @@ function renderCuotasPanel(panelKey){
     }
     if(cuotasColIdx>=0)break;
   }
+  // Columna FECHA del encabezado (respaldo para filas con la fecha mal escrita).
+  var fechaColIdx=-1;
+  for(var hi3=0;hi3<Math.min(5,d.raw.length);hi3++){
+    var hr3=d.raw[hi3];if(!hr3||isBoolRow(hr3))continue;
+    for(var hc3=2;hc3<=6;hc3++){if(hr3[hc3]&&typeof hr3[hc3]==='string'&&/^FECHA/i.test(String(hr3[hc3]).trim())){fechaColIdx=hc3;break;}}
+    if(fechaColIdx>=0)break;
+  }
+  if(fechaColIdx!==3&&fechaColIdx!==4)fechaColIdx=-1;
   // Columna COMISIÓN (la de MELY se descuenta de lo que resta cobrar, igual que en su planilla:
   // comision de la venta / cantidad de cuotas, por cada cuota sin tildar).
   var comisColIdx=-1;
@@ -1464,6 +1472,9 @@ function renderCuotasPanel(panelKey){
     if(isBoolRow(r))continue;
     // Skip header/title rows — must have a date to be a data row
     var dateCol=findDateCol(r);
+    // Si la fecha esta mal cargada pero la fila tiene cliente y debajo su fila de tildes,
+    // es una venta igual: se toma la columna FECHA del encabezado para no perderla.
+    if(dateCol<0&&fechaColIdx>=0&&r[2]&&String(r[2]).trim()&&isBoolRow(d.raw[i+1]))dateCol=fechaColIdx;
     if(dateCol<0)continue;
     // This is a data row. Boolean tracking is at i+1
     var boolRow=(i+1<d.raw.length)?d.raw[i+1]:[];
@@ -1838,6 +1849,10 @@ function csvCell(s){
     if(d[3].length===2)yy+=2000;
     return 'Date('+yy+','+(parseInt(d[2],10)-1)+','+parseInt(d[1],10)+')';
   }
+  // Fecha sin año ("13/12"): se toma el año en curso (pasaba en VENTA CREDITOS EN PESOS y esa
+  // venta no se leia).
+  var d3=t.match(/^(\d{1,2})\/(\d{1,2})$/);
+  if(d3&&+d3[2]>=1&&+d3[2]<=12&&+d3[1]>=1&&+d3[1]<=31)return 'Date('+new Date().getFullYear()+','+(parseInt(d3[2],10)-1)+','+parseInt(d3[1],10)+')';
   var d2=t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
   if(d2)return 'Date('+d2[1]+','+(parseInt(d2[2],10)-1)+','+parseInt(d2[3],10)+')';
   // importes: "U$D 1.234", "$ 89.000", "-U$D 45", "1234.5"

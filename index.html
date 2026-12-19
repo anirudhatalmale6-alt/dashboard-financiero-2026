@@ -1618,7 +1618,8 @@ function renderCuotasPanel(panelKey){
     }
     var _cobM=new Array(COB_MESES),_cobNM=new Array(COB_MESES);
     var _penM=new Array(COB_MESES),_penNM=new Array(COB_MESES),_penBr=new Array(COB_MESES),_penCm=new Array(COB_MESES);
-    for(var _z=0;_z<COB_MESES;_z++){_cobM[_z]=0;_cobNM[_z]=0;_penM[_z]=0;_penNM[_z]=0;_penBr[_z]=0;_penCm[_z]=0;}
+    var _cobBr=new Array(COB_MESES),_cobCm=new Array(COB_MESES);
+    for(var _z=0;_z<COB_MESES;_z++){_cobM[_z]=0;_cobNM[_z]=0;_penM[_z]=0;_penNM[_z]=0;_penBr[_z]=0;_penCm[_z]=0;_cobBr[_z]=0;_cobCm[_z]=0;}
     var _cobTot=0,_cobN=0,_cobSheet=0;
     rows.forEach(function(rr){
       if(rr.payments){
@@ -1635,8 +1636,10 @@ function renderCuotasPanel(panelKey){
           }
           if(rr.payments[_pi]!=='paid')continue;
           var _amt=rr.paymentAmts[_pi]||0,_a=_absOf[_pi];
-          _cobTot+=_amt;_cobN++;
-          if(_a>=0&&_a<COB_MESES){_cobM[_a]+=_amt;_cobNM[_a]++;}
+          // MELY: lo cobrado para Martin es la cuota menos la comision de Mely de esa cuota.
+          var _cc=rr.comisCuota||0;
+          _cobTot+=_amt-_cc;_cobN++;
+          if(_a>=0&&_a<COB_MESES){_cobM[_a]+=_amt-_cc;_cobNM[_a]++;_cobBr[_a]+=_amt;_cobCm[_a]+=_cc;}
         }
       }
       _cobSheet+=(rr.rawCobrado||0);
@@ -1644,7 +1647,7 @@ function renderCuotasPanel(panelKey){
     window._cuotasCobradas=window._cuotasCobradas||{};
     window._cuotasCobradas[panelKey]={vendor:cfg.vendor,currency:cfg.currency,
       total:_cobTot,n:_cobN,sheet:Math.round(_cobSheet),filas:rows.length,
-      months:_cobM,monthsN:_cobNM,pend:_penM,pendN:_penNM,pendBruto:_penBr,pendComision:_penCm,
+      months:_cobM,monthsN:_cobNM,pend:_penM,pendN:_penNM,pendBruto:_penBr,pendComision:_penCm,monthsBruto:_cobBr,monthsComision:_cobCm,
       comisDesc:String(cfg.vendor).toUpperCase()==='MELY'};
     if(window.refreshCobradasCards)window.refreshCobradasCards();
   }catch(e){}
@@ -5564,7 +5567,8 @@ function detalleCuotasHtml(mods,from,to,kind){
     else if(pn)lbl=(pn.sheetId===SHEET_ID?'Planilla Admin':'Planilla '+mod)+' · solapa '+pn.tab;
     else lbl=k;
     var extra='';
-    if(pend&&e.comisDesc&&e.pendBruto){var br=0,cmm=0;for(var a2=from;a2<=to&&a2<COB_MESES;a2++){br+=e.pendBruto[a2]||0;cmm+=e.pendComision[a2]||0;}
+    var BR=pend?e.pendBruto:e.monthsBruto,CM=pend?e.pendComision:e.monthsComision;
+    if(e.comisDesc&&BR&&CM){var br=0,cmm=0;for(var a2=from;a2<=to&&a2<COB_MESES;a2++){br+=BR[a2]||0;cmm+=CM[a2]||0;}
       if(cmm){var ff=e.currency==='U$D'?fmtUSD:fmtPesos;extra=' <span style="color:var(--text3)">(cuotas '+ff(br)+' − comisión de Mely '+ff(cmm)+')</span>';}}
     if(p||u||n)m.src.push(lbl+': '+(e.currency==='U$D'?fmtUSD(u):fmtPesos(p))+' ('+n+' cuotas)'+extra);
     m.x=m.x;

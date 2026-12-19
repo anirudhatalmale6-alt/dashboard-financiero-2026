@@ -148,6 +148,13 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);min
 /* Detalle "¿De dónde sale?" de las tarjetas RESTA COBRAR */
 .kpi-det-btn{margin-top:8px;background:transparent;border:1px solid var(--border);border-radius:20px;color:var(--cyan);font-size:10px;font-weight:700;letter-spacing:.4px;padding:3px 10px;cursor:pointer;font-family:'DM Sans',sans-serif}
 .kpi-det-btn:hover{border-color:var(--cyan)}
+/* Explicacion "de donde sale" al apoyar el cursor (pedido del cliente: sin botones a la vista) */
+#hovTip{position:fixed;z-index:99999;display:none;max-width:min(640px,94vw);max-height:72vh;overflow:auto;background:var(--surface);border:1px solid var(--cyan);border-radius:12px;padding:12px 14px;box-shadow:0 14px 44px rgba(0,0,0,.6);font-size:12px;color:var(--text);text-align:left;line-height:1.5;font-family:'DM Sans',sans-serif;font-weight:400;text-transform:none;letter-spacing:normal}
+#hovTip .kd-intro{margin-bottom:8px;color:var(--text2)}
+#hovTip .hv-t{font-weight:800;color:var(--cyan);margin-bottom:4px;font-size:12.5px}
+#hovTip .hv-s{margin-top:10px}
+.hov-src,[data-hov],[data-cobmod],[data-cobbal],[data-gasmod]{cursor:help}
+.hov-src:hover,[data-hov]:hover,[data-cobmod]:hover,[data-cobbal]:hover,[data-gasmod]:hover{box-shadow:0 0 0 1px rgba(34,211,238,.45)}
 .kpi-tile.kpi-wide{grid-column:1/-1}
 .kpi-det{align-self:stretch;margin-top:10px;overflow-x:auto}
 .kpi-det-t{width:100%;border-collapse:collapse;font-size:12px;text-align:left}
@@ -3355,7 +3362,7 @@ function renderInvBalanceCards(){
       var tot=e.pend.reduce(function(a2,b2){return a2+b2;},0);if(!tot)continue;
       var pn=PAN[kk],lbl=kk==='cronogramaInversiones'?'Admin · CRONOGRAMA DE INVERSIONES (cuadro CUOTAS A COBRAR)':(pn?((pn.sheetId===SHEET_ID?'Admin':'planilla '+mod)+' · '+pn.tab):kk);
       (porMod[key]=porMod[key]||{name:mod,src:[]}).src.push(lbl+': '+(e.currency==='U$D'?fvClean(tot):fp(tot))+({MELY:' (ya sin la comisión de Mely)',OSITO:' (tu 50%)',PATITO:' (tu parte: capital + 50% de la ganancia)',GONZA:' (tu parte: capital + 50% de la ganancia)'}[String(e.vendor).toUpperCase()]||''));}
-    var dt='<details style="padding:4px 16px 10px"><summary style="cursor:pointer;font-size:11px;font-weight:700;color:var(--cyan)">¿De dónde sale cada número?</summary>';
+    var dt='<div class="hv-t">Cuotas a Cobrar de Ventas: de dónde sale cada número</div>';
     dt+='<table style="width:100%;border-collapse:collapse;margin-top:8px;font-size:11px">';
     dt+='<tr style="color:var(--text3);font-size:9.5px;text-transform:uppercase;letter-spacing:.5px"><td style="padding:4px 0">Módulo</td><td style="text-align:right">Dólares</td><td style="text-align:right">Pesos</td><td style="text-align:right">Unificado</td></tr>';
     var lst=Object.keys(pm).filter(function(k){return !isExcluded(k)&&(pm[k].unif||pm[k].pesos||pm[k].usd);}).sort(function(a2,b2){return pm[b2].unif-pm[a2].unif;});
@@ -3366,8 +3373,8 @@ function renderInvBalanceCards(){
         +'<td style="text-align:right;color:var(--blue);vertical-align:top;padding:6px 0 0 10px;white-space:nowrap">'+fp(d.pesos)+'</td>'
         +'<td style="text-align:right;color:var(--cyan);font-weight:700;vertical-align:top;padding:6px 0 0 10px;white-space:nowrap">'+fvClean(d.unif)+'</td></tr>';});
     dt+='<tr style="border-top:2px solid var(--cyan);font-weight:800"><td style="padding:6px 0">TOTAL</td><td style="text-align:right;color:var(--green);white-space:nowrap;padding-left:10px">'+fvClean(u)+'</td><td style="text-align:right;color:var(--blue);white-space:nowrap;padding-left:10px">'+fp(p)+'</td><td style="text-align:right;color:var(--cyan);white-space:nowrap;padding-left:10px">'+fvClean(x)+'</td></tr>';
-    dt+='</table><div style="font-size:10px;color:var(--text3);margin-top:6px;line-height:1.5">Acumuladas en Dólares = columna Dólares. Acumulado en Pesos unificado = columna Pesos pasada a dólares con la cotización del mes de cada cuota. Son las cuotas con importe que todavía no están tildadas, de agosto 2025 a diciembre 2027. OSITO al 50%; PATITO y GONZA capital + 50% de la ganancia.</div></details>';
-    cat.detalle=dt;
+    dt+='</table><div style="font-size:10px;color:var(--text3);margin-top:6px;line-height:1.5">Acumuladas en Dólares = columna Dólares. Acumulado en Pesos unificado = columna Pesos pasada a dólares con la cotización del mes de cada cuota. Son las cuotas con importe que todavía no están tildadas, de agosto 2025 a diciembre 2027. OSITO al 50%; PATITO y GONZA capital + 50% de la ganancia.</div>';
+    cat.hovHtml=dt;
     deltaCuotas=x-antes;cuotasDash=x;
   })();
   var totalHoja=totalUSD;totalUSD=totalUSD+deltaCuotas;
@@ -3380,7 +3387,8 @@ function renderInvBalanceCards(){
 
   var html='<div style="max-width:680px;margin:0 auto">';
   // Total KPI
-  html+='<div style="background:var(--surface);border:2px solid var(--gold);border-radius:14px;padding:18px 24px;text-align:center;margin-bottom:20px">';
+  var _tp='<div class="hv-t">Total Patrimonio</div><div class="kd-intro">Planilla Admin · solapa <b>BALANCE</b>, fila <b>Totales</b>, columna Dólares = '+fvClean(totalHoja)+'.'+(deltaCuotas?' Más la diferencia de CUOTAS A COBRAR DE VENTAS recalculada por el dash ('+(deltaCuotas>=0?'+':'')+fvClean(deltaCuotas)+') = '+fvClean(totalUSD)+'.':'')+' La cotización se toma de la misma solapa.</div>';
+  html+='<div'+hovAttr(function(){return _tp;})+' style="background:var(--surface);border:2px solid var(--gold);border-radius:14px;padding:18px 24px;text-align:center;margin-bottom:20px">';
   html+='<div style="font-size:10px;font-weight:700;color:var(--gold);text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px">Total Patrimonio</div>';
   html+='<div style="font-size:22px;font-weight:700;color:var(--gold);letter-spacing:.5px">'+fvClean(totalUSD)+'</div>';
   html+='<div style="font-size:10px;color:var(--text3);margin-top:6px">Cotización dólar de la planilla: $ '+Math.round(cotiz).toLocaleString('es-AR')+'</div></div>';
@@ -3389,7 +3397,8 @@ function renderInvBalanceCards(){
   categories.forEach(function(cat){
     if(!cat.items.length)return;
     var catTotal=cat.items.reduce(function(s,it){return s+it.usd;},0);
-    html+='<div style="background:var(--surface);border:1px solid var(--border);border-radius:12px;overflow:hidden;margin-bottom:12px">';
+    var _hc=cat.hovHtml||('<div class="hv-t">'+cat.title+'</div><div class="kd-intro">Planilla Admin · solapa <b>BALANCE</b>, filas de <b>'+cat.title.trim()+'</b>: columna Dólares y columna Pesos de cada concepto. El total de la categoría es la suma de los dólares.</div>');
+    html+='<div'+hovAttr(function(){return _hc;})+' style="background:var(--surface);border:1px solid var(--border);border-radius:12px;overflow:hidden;margin-bottom:12px">';
     html+='<div style="padding:10px 16px;display:flex;justify-content:space-between;align-items:center;background:rgba(255,255,255,.03);border-bottom:1px solid var(--border)">';
     html+='<span style="font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.8px;color:'+cat.color+'">'+(cat.icon?cat.icon+' ':'')+cat.title+'</span>';
     html+='<span style="font-size:12px;font-weight:700;color:'+cat.color+'">'+fvClean(catTotal)+'</span></div>';
@@ -3404,7 +3413,7 @@ function renderInvBalanceCards(){
       html+='</span></div>';
     });
     if(cat.nota)html+='<div style="padding:7px 16px;font-size:10px;color:var(--text3);line-height:1.5">'+cat.nota+'</div>';
-    if(cat.detalle)html+=cat.detalle;
+
     html+='</div>';
   });
   // Control de completitud: cuantos conceptos se leyeron y si la suma cierra con
@@ -5582,28 +5591,126 @@ function kpiTile(o){
   if(typeof o.det==='function')agregarDetalle(el,o.det);
   return el;
 }
-// Boton "¿De dónde sale?" de las tarjetas (pedido del cliente: ver el razonamiento de cada
-// numero). Al abrirlo la tarjeta ocupa todo el ancho de la fila y muestra el detalle.
-function agregarDetalle(el,fn){
-  el._det=fn;
-  var b=document.createElement('button');
-  b.type='button';b.className='kpi-det-btn';b.textContent='¿De dónde sale? ▸';
-  var d=document.createElement('div');d.className='kpi-det';d.style.display='none';
-  b.onclick=function(ev){
-    ev.stopPropagation();
-    var open=!el.classList.contains('kpi-wide');
-    el.classList.toggle('kpi-wide',open);
-    b.textContent=open?'Ocultar detalle ▾':'¿De dónde sale? ▸';
-    d.style.display=open?'block':'none';
-    if(open){try{d.innerHTML=fn();}catch(err){d.innerHTML='<div class="kd-nota">No se pudo armar el detalle.</div>';}}
-  };
-  el.appendChild(b);el.appendChild(d);
+// "De donde sale" de cada numero: se muestra al apoyar el cursor (antes era un boton
+// "¿De dónde sale?" a la vista; el cliente pidio sacarlos). En celular, se toca el numero.
+var _hovReg=[];
+function hovReg(fn){_hovReg.push(fn);return 'r:'+(_hovReg.length-1);}
+function hovAttr(fn){return ' data-hov="'+hovReg(fn)+'"';}
+function agregarDetalle(el,fn){el._det=fn;el._hov=fn;el.classList.add('hov-src');}
+var HOV={el:null,t:null,h:null};
+function hovTipEl(){
+  var t=document.getElementById('hovTip');
+  if(!t){
+    t=document.createElement('div');t.id='hovTip';document.body.appendChild(t);
+    t.addEventListener('mouseenter',function(){clearTimeout(HOV.h);});
+    t.addEventListener('mouseleave',function(){HOV.h=setTimeout(hovOcultar,250);});
+  }
+  return t;
 }
-// Vuelve a armar los detalles abiertos cuando llegan datos nuevos (planillas que bajan despues).
-function refrescarDetallesAbiertos(){
-  [].slice.call(document.querySelectorAll('.kpi-tile.kpi-wide')).forEach(function(el){
-    var d=el.querySelector('.kpi-det');if(el._det&&d){try{d.innerHTML=el._det();}catch(e){}}
+function hovContenido(el){
+  if(el._hov)return el._hov();
+  var k=el.getAttribute('data-hov');
+  if(k&&k.indexOf('r:')===0){var f=_hovReg[+k.slice(2)];return f?f():'';}
+  if(el.hasAttribute('data-cobbal'))return hovBalMod(el);
+  if(el.hasAttribute('data-cobmod')){
+    var kind=el.getAttribute('data-cobkind')||'',f0=+el.getAttribute('data-cobfrom'),t0=+el.getAttribute('data-cobto');
+    return '<div class="hv-t">'+(kind==='pend'?'Resta cobrar':'Cuotas cobradas')+' · '+hovPeriodo(f0,t0)+'</div>'
+      +detalleCuotasHtml([el.getAttribute('data-cobmod')],f0,t0,kind);
+  }
+  if(el.hasAttribute('data-gasmod'))return hovGastosMod(el);
+  return '';
+}
+function hovPeriodo(f,t){
+  function nm(a){var y=2025+Math.floor((a+7)/12),m=(a+7)%12;return MESES_LARGOS[m]+' '+y;}
+  if(f===t)return nm(f);
+  if(f===0&&t===COB_MESES-1)return 'acumulado agosto 2025 a diciembre 2027';
+  return nm(f)+' a '+nm(t);
+}
+function hovPos(el){
+  var tip=hovTipEl(),r=el.getBoundingClientRect(),vw=window.innerWidth,vh=window.innerHeight;
+  tip.style.left='0px';tip.style.top='0px';
+  var w=tip.offsetWidth,h=tip.offsetHeight;
+  var x=Math.min(Math.max(8,r.left+r.width/2-w/2),vw-w-8);
+  var y=r.bottom+8;
+  if(y+h>vh-8){y=r.top-h-8;if(y<8)y=Math.max(8,vh-h-8);}
+  tip.style.left=x+'px';tip.style.top=y+'px';
+}
+function hovMostrar(el){
+  var html='';
+  try{html=hovContenido(el);}catch(e){html='<div class="kd-nota">No se pudo armar el detalle.</div>';}
+  if(!html)return;
+  var tip=hovTipEl();tip.innerHTML=html;tip.style.display='block';tip.scrollTop=0;HOV.el=el;hovPos(el);
+}
+function hovOcultar(){var t=document.getElementById('hovTip');if(t)t.style.display='none';HOV.el=null;}
+var HOV_SEL='.hov-src,[data-hov],[data-cobmod],[data-cobbal],[data-gasmod]';
+(function(){
+  var sinHover=window.matchMedia&&window.matchMedia('(hover: none)').matches;
+  document.addEventListener('mouseover',function(e){
+    if(sinHover)return;
+    var tip=document.getElementById('hovTip');
+    if(tip&&tip.contains(e.target)){clearTimeout(HOV.h);return;}
+    var el=e.target.closest?e.target.closest(HOV_SEL):null;
+    if(el&&el===HOV.el){clearTimeout(HOV.h);return;}
+    clearTimeout(HOV.t);
+    if(!el){clearTimeout(HOV.h);HOV.h=setTimeout(hovOcultar,250);return;}
+    clearTimeout(HOV.h);
+    HOV.t=setTimeout(function(){hovMostrar(el);},200);
   });
+  // Celular / tablet: no hay cursor, se toca el numero para ver la explicacion.
+  document.addEventListener('click',function(e){
+    if(!sinHover)return;
+    var tip=document.getElementById('hovTip');if(tip&&tip.contains(e.target))return;
+    var el=e.target.closest?e.target.closest(HOV_SEL):null;
+    if(!el||el===HOV.el){hovOcultar();return;}
+    hovMostrar(el);
+  },true);
+  window.addEventListener('scroll',function(e){
+    var tip=document.getElementById('hovTip');
+    if(HOV.el&&!(tip&&tip.contains(e.target)))hovOcultar();
+  },true);
+})();
+// Vuelve a armar la explicacion abierta cuando llegan datos nuevos (planillas que bajan despues).
+function refrescarDetallesAbiertos(){
+  if(!HOV.el)return;
+  if(!document.body.contains(HOV.el)){hovOcultar();return;}
+  try{var tip=hovTipEl(),st=tip.scrollTop;tip.innerHTML=hovContenido(HOV.el);tip.scrollTop=st;}catch(e){}
+}
+// Explicaciones de las tarjetas chicas de cada modulo (columnas de la home y de los resumenes).
+var FUENTE_GAN='Planilla Admin · solapa DASHBOARD MARTIN';
+function hovGanMod(name,per,usd,pesos,ugv,unifTxt){
+  var k=String(name).trim().toLowerCase().replace(/\.+$/,'');
+  var pan={'tecno':'Planilla Admin · solapa PANEL DE CONTROL TECNO','creditos':'Planilla Admin · solapa PANEL DE CONTROL CREDITOS','linea 314':'Planilla Linea 314 · solapa PANEL DE CONTROL'}[k];
+  var base=FUENTE_GAN+', cuadro <b>Balance y Ganancias por Modulo de Negocio</b> (fila 210), bloque <b>'+name+'</b>, fila del mes';
+  var h='<div class="hv-t">Ganancia de '+name+' · '+per+'</div>';
+  h+='<table class="kpi-det-t"><tbody>'
+    +'<tr><td class="kd-mod">Dólares</td><td class="kd-src">'+(pan?pan+', columna GANANCIA USD':base+', columna dólares')+'</td><td class="kd-u">'+fmtUSD(usd)+'</td></tr>'
+    +'<tr><td class="kd-mod">Pesos</td><td class="kd-src">'+(pan?pan+', columna GANANCIA $':base+', columna pesos')+'</td><td class="kd-p">'+fmtPesos(pesos)+'</td></tr>'
+    +'<tr><td class="kd-mod">Unificado</td><td class="kd-src">'+FUENTE_GAN+', cuadro <b>Ganancias Unificado en Dolares</b> (fila 94), fila '+name+(unifTxt||'')+': los pesos pasados a dólares con la cotización del mes, más los dólares.</td><td class="kd-x">'+fmtUSD(ugv)+'</td></tr>'
+    +'</tbody></table>';
+  return h;
+}
+function hovGastosMod(el){
+  var k=el.getAttribute('data-gasmod'),uni=parseFloat(el.getAttribute('data-gasuni'))||0;
+  var g=(el.querySelector('.vc-gas')||{}).textContent||'',n=(el.querySelector('.vc-neta')||{}).textContent||'';
+  var tab=(typeof VD_GASTOS_TAB!=='undefined'&&VD_GASTOS_TAB[k])||'';
+  return '<div class="hv-t">Gastos y Ganancia neta · '+k.toUpperCase()+'</div>'
+    +'<div class="kd-intro"><b>Gastos ('+g+')</b>: '+(tab?'solapa <b>'+tab+'</b>, cuadro <b>GASTOS MENSUALES</b>, fila del mes. Los pesos se pasan a dólares con la cotización del mes.':'este módulo no tiene cuadro de gastos.')+'</div>'
+    +'<div class="kd-intro"><b>Ganancia neta ('+n+')</b> = ganancia unificada del mes ('+fmtUSD(uni)+') menos los gastos.</div>';
+}
+function hovInvMod(name,per,val,parte){
+  return '<div class="hv-t">Inversión de '+name+' · '+per+': '+fmtUSD(val)+'</div><div class="kd-intro">'+invFuente(String(name).trim().toLowerCase().replace(/\.+$/,''))+'.'+(parte||'')+'</div>'
+    +'<div class="kd-intro">Va en dólares unificados: lo invertido en pesos pasado a dólares con la cotización del mes, más lo invertido en dólares.</div>';
+}
+function hovRecMod(name,val,lbl){
+  return '<div class="hv-t">'+(lbl||'Recupero de Inversión')+' de '+name+': '+fmtUSD(val)+'</div><div class="kd-intro">'+FUENTE_GAN+', cuadro <b>Balance y Ganancias por Modulo de Negocio</b> (fila 210), fila <b>Recupero de Inversión</b> del bloque de '+name+'.</div>';
+}
+function hovBalMod(el){
+  var k=el.getAttribute('data-cobbal'),inv=parseFloat(el.getAttribute('data-cobinv'))||0,f=+el.getAttribute('data-cobfrom'),t=+el.getAttribute('data-cobto');
+  var c=(cobradasPorModulo(f,t,'')[k]||{unif:0}).unif;
+  return '<div class="hv-t">Balance Inversión · '+k.toUpperCase()+' · '+hovPeriodo(f,t)+'</div>'
+    +'<table class="kpi-det-t"><tbody><tr><td class="kd-mod">Cuotas cobradas</td><td class="kd-src">cuotas tildadas en las planillas del módulo, unificadas a U$D</td><td class="kd-u">'+fmtUSD(c)+'</td></tr>'
+    +'<tr><td class="kd-mod">Menos inversión</td><td class="kd-src">'+invFuente(k)+'</td><td style="color:var(--rosa)">-'+fmtUSD(inv)+'</td></tr></tbody>'
+    +'<tfoot><tr><td>BALANCE</td><td></td><td>'+fmtUSD(c-inv)+'</td></tr></tfoot></table>';
 }
 // Tabla de detalle: intro (de donde sale), encabezados, filas, total y nota.
 function detTabla(intro,heads,rows,foot,nota){
@@ -5625,7 +5732,7 @@ function invFuente(key){
   if(k==='creditos')return 'Planilla Admin · solapa PANEL DE CONTROL CREDITOS, columna INV UNIF USD';
   if(k==='linea 314')return 'Planilla Linea 314 · solapa PANEL DE CONTROL, columna INV UNIF USD';
   if(k==='osito s.r.l')return 'Planilla Admin · solapa OSITO S.R.L., columna INV UNIF USD ÷ 2 (parte de Martin)';
-  if(k==='mely')return 'Planilla Admin · DASHBOARD MARTIN, Inversiones Mensuales (toma la solapa MELY, INV UNIF USD)';
+  if(k==='mely')return 'Planilla Admin · solapa MELY, cuadro INGRESOS MARTIN 2026 (fila 55), columna INV UNIF USD = INVERSIÓN $ ÷ cotización + INVERSIÓN USD (llega a DASHBOARD MARTIN fila 339)';
   return 'Planilla Admin · DASHBOARD MARTIN, cuadro Inversiones Mensuales de cada Vendedor';
 }
 function lineasItems(items){
@@ -5828,7 +5935,9 @@ function renderModuleKPIs(){
     var cid='vcard_'+ci;
     var colHtml='<div id="'+cid+'" data-expanded="0" style="flex:1;min-width:95px;display:flex;flex-direction:column;gap:4px;cursor:pointer;transition:all .3s" onclick="toggleVendorCard(\''+cid+'\')">';
     // Ganancia card
+    var _perMes=MESES_LARGOS[mm]+' '+yy;
     colHtml+='<div style="background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:10px 8px;text-align:center">';
+    colHtml+='<div'+hovAttr((function(cc,u,pe,ug){return function(){return hovGanMod(cc.name,_perMes,u,pe,ug,', columna '+_perMes);};})(c,c.usd,c.pesos||0,ugv))+'>';
     colHtml+='<div class="vc-icon" style="font-size:16px;margin-bottom:5px">'+c.icon+'</div>';
     colHtml+='<div class="vc-name" style="font-size:11px;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:.3px;margin-bottom:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="'+c.name+'">'+c.name+'</div>';
     colHtml+='<div class="vc-label" style="display:none;font-size:10px;color:var(--text3);margin-bottom:2px">Ganancia USD</div>';
@@ -5837,6 +5946,7 @@ function renderModuleKPIs(){
     colHtml+='<div class="vc-pesos" style="font-family:\'IBM Plex Mono\',monospace;font-size:13px;font-weight:600;color:var(--blue);line-height:1.4">'+fmtPesos(c.pesos||0)+'</div>';
     colHtml+='<div class="vc-label" style="display:none;font-size:10px;color:var(--text3);margin-top:4px;margin-bottom:2px">Unificado USD</div>';
     colHtml+='<div class="vc-uni" style="font-family:\'IBM Plex Mono\',monospace;font-size:13px;font-weight:700;color:var(--gold);line-height:1.4;margin-top:3px">'+fmtUSD(ugv)+'</div>';
+    colHtml+='</div>';
     // Gastos del modulo (cuadro GASTOS MENSUALES de su solapa) y ganancia neta del mes.
     // Se completa cuando llega la solapa del modulo (refreshGastosHome).
     colHtml+='<div data-gasmod="'+normName(c.name)+'" data-gasmes="'+cmIdx+'" data-gasuni="'+ugv+'" style="margin-top:6px;padding-top:6px;border-top:1px dashed var(--border);font-family:\'IBM Plex Mono\',monospace;line-height:1.45">'
@@ -5848,7 +5958,7 @@ function renderModuleKPIs(){
       +'<button type="button" onclick="event.stopPropagation();showTeamDash(\''+String(c.name).replace(/'/g,"\\'")+'\')" style="margin-top:7px;background:transparent;border:1px solid var(--border);border-radius:6px;color:var(--gold);font-size:9px;font-weight:700;letter-spacing:.4px;padding:3px 8px;cursor:pointer">VER DASHBOARD ›</button>';
     colHtml+='</div>';
     // Investment card below
-    colHtml+='<div style="background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:7px 8px;text-align:center">';
+    colHtml+='<div'+hovAttr((function(nm,v){return function(){return hovInvMod(nm,_perMes,v);};})(c.name,invVal))+' style="background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:7px 8px;text-align:center">';
     colHtml+='<div class="vc-label-inv" style="font-size:10px;font-weight:700;color:#cbd5e1;text-transform:uppercase;letter-spacing:.3px;margin-bottom:2px">'+miniIco('inv')+'Inversión Mes</div>';
     colHtml+='<div class="vc-inv" style="font-family:\'IBM Plex Mono\',monospace;font-size:12px;font-weight:700;color:#cbd5e1;line-height:1.3">'+(invVal?fmtUSD(invVal):'U$D 0')+'</div>';
     colHtml+='</div>';
@@ -5867,7 +5977,7 @@ function renderModuleKPIs(){
       +'<div class="vc-cobbal" style="font-family:\'IBM Plex Mono\',monospace;font-size:12px;font-weight:700;color:var(--cyan);line-height:1.3">'+fmtUSD(0)+'</div>'
       +'</div>';
     // Recupero de Inversión card
-    colHtml+='<div style="background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:7px 8px;text-align:center">';
+    colHtml+='<div'+hovAttr((function(nm,v){return function(){return hovRecMod(nm,v);};})(c.name,recuperoVal))+' style="background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:7px 8px;text-align:center">';
     colHtml+='<div style="font-size:10px;font-weight:700;color:var(--purple);text-transform:uppercase;letter-spacing:.3px;margin-bottom:2px">'+miniIco('rec')+'Recupero Inversión</div>';
     colHtml+='<div style="font-family:\'IBM Plex Mono\',monospace;font-size:12px;font-weight:700;color:'+(recuperoVal>=0?'var(--purple)':'var(--red)')+';line-height:1.3">'+fmtUSD(recuperoVal)+'</div>';
     colHtml+='</div>';
@@ -5910,7 +6020,12 @@ function renderModuleKPIs(){
     var ex=document.createElement('div');ex.className='kpi-lines';ex.style.marginTop='6px';
     ex.innerHTML='<div class="kpi-line"><span>Resta 2027</span><span id="totRestaCol27_uni" style="color:var(--cyan)">'+fmtUSD(0)+'</span></div>'
       +'<div class="kpi-line"><span>Resta acumulado</span><span id="totRestaColAcum_uni" style="color:var(--cyan)">'+fmtUSD(0)+'</span></div>';
-    var btn=tResta.querySelector('.kpi-det-btn');tResta.insertBefore(ex,btn||null);
+    ex.setAttribute('data-hov',hovReg(function(){
+      var pm27=cobradasPorModulo(cobAbs(2027,0),cobAbs(2027,11),'pend'),pmA=cobradasPorModulo(0,COB_MESES-1,'pend');
+      var k27=Object.keys(pm27).filter(function(k){return !isExcluded(k);}),kA=Object.keys(pmA).filter(function(k){return !isExcluded(k);});
+      return '<div class="hv-t">Resta 2027 (enero a diciembre 2027)</div>'+detalleCuotasHtml(k27,cobAbs(2027,0),cobAbs(2027,11),'pend')
+        +'<div class="hv-t hv-s">Resta acumulado (agosto 2025 a diciembre 2027)</div>'+detalleCuotasHtml(kA,0,COB_MESES-1,'pend');}));
+    tResta.appendChild(ex);
   })();
   var tCob=cobradasTotalCard('totCobMes','Cuotas Cobradas del Mes');
   var tComp=kpiTile({icon:'fact',label:'Compromisos de Pagos',color:'var(--rosa)',
@@ -6014,18 +6129,27 @@ function renderModuleKPIs(){
     var cpa27=AB?sumA(AB.compPag,a27f,a27t):0,cpaAc=AB?sumA(AB.compPag,0,COB_MESES-1):0;
     var uni26=0,uni27=0;for(var mz=0;mz<12;mz++){uni26+=dashNum(3+mz,8);uni27+=dashNum(17+mz,8);}
     var net27=uni27-gas27,netAc=(uni26+uni27)-(gas26+gas27);
-    function lineas(tile,rows){
+    var XEXP={
+      cob:'Cuotas tildadas (cobradas) en las planillas de cada módulo, unificadas a U$D con la cotización del mes de cada cuota. <b>2027</b>: enero a diciembre 2027, sin PATITO ni GONZA. <b>Acumulado</b>: agosto 2025 a diciembre 2027, todos los módulos. MELY ya sin la comisión de Mely; OSITO al 50%; PATITO y GONZA capital + 50% de la ganancia.',
+      gas:'Planilla Admin · solapa CRONOGRAMA DE INVERSIONES, cuadro <b>GASTOS MENSUALES PARA MANTENER LA EMPRESA</b>. <b>2027</b>: suma de enero a diciembre 2027. <b>Acumulado</b>: agosto 2025 a diciembre 2027.',
+      inv:'Suma de la inversión mensual de cada módulo (U$D unificado). DASHBOARD MARTIN, cuadro <b>Inversiones Mensuales de cada Vendedor / Módulo</b> (fila 327): columnas de 2026 y de 2027. TECNO, CREDITOS y LINEA 314 salen de su solapa PANEL DE CONTROL. En 2027 sin PATITO ni GONZA.',
+      bal:'Cuotas cobradas del período menos la inversión del período. <b>2027</b>: cobradas 2027 menos inversión 2027. <b>2026 + 2027</b>: cobradas de enero 2026 a diciembre 2027 menos la inversión de esos dos años.',
+      comp:'Planilla Admin · solapa CRONOGRAMA DE INVERSIONES, cuadro <b>COMPROMISOS DE PAGOS A INVERSORES E INVERSIONES</b>: lo que todavía no está tildado (pendiente). <b>2027</b>: enero a diciembre 2027. <b>Acumulado</b>: agosto 2025 a diciembre 2027.',
+      canc:'Mismo cuadro <b>COMPROMISOS DE PAGOS A INVERSORES E INVERSIONES</b>: lo que ya está tildado (pagado). <b>2027</b>: enero a diciembre 2027. <b>Acumulado</b>: agosto 2025 a diciembre 2027.',
+      net:'Ganancia unificada menos gastos. Ganancia: DASHBOARD MARTIN, tabla de arriba (Ingresos Generales), columna Unificado U$D, meses de 2027 (y de 2026 para el total 2026 + 2027). Gastos: cuadro GASTOS MENSUALES PARA MANTENER LA EMPRESA del Cronograma de Inversiones, mismos meses.'};
+    function lineas(tile,rows,k){
       var ex=document.createElement('div');ex.className='kpi-lines kpi-xlines';ex.style.marginTop='6px';
+      if(k)ex.setAttribute('data-hov',hovReg(function(){return '<div class="hv-t">Total 2027 y acumulado</div><div class="kd-intro">'+XEXP[k]+'</div>';}));
       ex.innerHTML=rows.map(function(r){return '<div class="kpi-line"><span>'+r[0]+'</span><span'+(r[2]?' id="'+r[2]+'"':'')+' style="color:'+(r[3]||'var(--text2)')+'">'+r[1]+'</span></div>';}).join('');
       var btn=tile.querySelector('.kpi-det-btn');tile.insertBefore(ex,btn||null);
     }
-    lineas(tCob,[['Cobradas 2027','…','xCob27','var(--gold)'],['Acumulado','…','xCobAc','var(--gold)']]);
-    lineas(tGas,[['Gastos 2027',fmtUSD(gas27),null,'var(--rosa)'],['Acumulado',fmtUSD(gasAc),null,'var(--rosa)']]);
-    lineas(tInv,[['Inversión 2027',fmtUSD(inv27),null,'#cbd5e1'],['2026 + 2027',fmtUSD(inv26+inv27),null,'#cbd5e1']]);
-    lineas(tBal,[['Balance 2027','…','xBal27','var(--cyan)'],['2026 + 2027','…','xBalAc','var(--cyan)']]);
-    lineas(tComp,[['Pendiente 2027',fmtUSD(cpe27),null,'var(--rosa)'],['Pendiente acumulado',fmtUSD(cpeAc),null,'var(--rosa)']]);
-    lineas(tCanc,[['Pagado 2027',fmtUSD(cpa27),null,'var(--green)'],['Pagado acumulado',fmtUSD(cpaAc),null,'var(--green)']]);
-    lineas(tNet,[['Ingresos netos 2027',fmtUSD(net27),null,net27<0?'var(--red)':'var(--green)'],['Ingresos netos 2026 + 2027',fmtUSD(netAc),null,netAc<0?'var(--red)':'var(--green)']]);
+    lineas(tCob,[['Cobradas 2027','…','xCob27','var(--gold)'],['Acumulado','…','xCobAc','var(--gold)']],'cob');
+    lineas(tGas,[['Gastos 2027',fmtUSD(gas27),null,'var(--rosa)'],['Acumulado',fmtUSD(gasAc),null,'var(--rosa)']],'gas');
+    lineas(tInv,[['Inversión 2027',fmtUSD(inv27),null,'#cbd5e1'],['2026 + 2027',fmtUSD(inv26+inv27),null,'#cbd5e1']],'inv');
+    lineas(tBal,[['Balance 2027','…','xBal27','var(--cyan)'],['2026 + 2027','…','xBalAc','var(--cyan)']],'bal');
+    lineas(tComp,[['Pendiente 2027',fmtUSD(cpe27),null,'var(--rosa)'],['Pendiente acumulado',fmtUSD(cpeAc),null,'var(--rosa)']],'comp');
+    lineas(tCanc,[['Pagado 2027',fmtUSD(cpa27),null,'var(--green)'],['Pagado acumulado',fmtUSD(cpaAc),null,'var(--green)']],'canc');
+    lineas(tNet,[['Ingresos netos 2027',fmtUSD(net27),null,net27<0?'var(--red)':'var(--green)'],['Ingresos netos 2026 + 2027',fmtUSD(netAc),null,netAc<0?'var(--red)':'var(--green)']],'net');
     window._xTiles={
       inv27:inv27,inv2627:inv26+inv27,a26f:a26f,a27f:a27f,a27t:a27t};
     setTimeout(function(){try{llenarExtrasMes();}catch(e){}},0);
@@ -6189,7 +6313,7 @@ var VD_ICONS=(function(){
 })();
 // o = {icon,title,color,main,mainColor,pills:[{k,v,c}],bar:{pct,label},spark:[12],cur,foot}
 function vdCard(o){
-  var h='<div class="vd2-card" style="--kc:'+o.color+'">';
+  var h='<div class="vd2-card"'+(o.hov?hovAttr(o.hov):'')+' style="--kc:'+o.color+'">';
   h+='<div class="vd2-ico">'+(VD_ICONS[o.icon]||'')+'</div>';
   h+='<div class="vd2-title">'+o.title+'</div>';
   h+='<div class="vd2-main" style="color:'+(o.mainColor||o.color)+'">'+o.main+'</div>';
@@ -6444,7 +6568,10 @@ function renderTeamDashboard(name){
     else if(tl.indexOf('ganancia unificada')>=0&&bR.ganUnif<0)bR.ganUnif=bi;
     else if(tl.indexOf('recupero')>=0&&bR.recupero<0)bR.recupero=bi;
     else if(tl.indexOf('resta cobrar')>=0&&bR.resta<0)bR.resta=bi;
-    else if(tl.indexOf('caja')>=0&&tl.indexOf('actual')>=0&&bR.caja<0)bR.caja=bi;}
+    else if(tl.indexOf('caja')>=0&&tl.indexOf('actual')>=0&&bR.caja<0){
+      // La fila Caja Actual solo trae dolares. En el bloque de MELY esa misma fila es
+      // "Resta Cobrar Martin en Dolares y Pesos" (trae pesos tambien) y no es caja.
+      if(!dv(bi,o.p))bR.caja=bi;}}
   var ganAnioU=bR.ganAnio>=0?dv(bR.ganAnio,o.u):0,ganAnioP=bR.ganAnio>=0?dv(bR.ganAnio,o.p):0;
   var ganUnifVal=bR.ganUnif>=0?dv(bR.ganUnif,o.u):0;
   var ganAcumUnifU=bR.ganActualUnif>=0?dv(bR.ganActualUnif,o.u):0;
@@ -6504,17 +6631,28 @@ function renderTeamDashboard(name){
     // no solo hasta el mes en curso.
     var cob=m?mCobUnif[cmIdx]:totCobUnif,cobP=m?mCobP[cmIdx]:totCobP,cobU=m?mCobU[cmIdx]:totCobU;
     var cbr=m?cbUnif[cmIdx]:sumCbUnif,cbrP=m?cbP[cmIdx]:sumCbP,cbrU=m?cbU[cmIdx]:sumCbU,cbrN=m?cbN[cmIdx]:sumCbN;
+    var per=m?meses[cmIdx]+' 2026':'enero a '+meses[anioIdx].toLowerCase()+' 2026';
+    var f26=cobAbs(2026,0),fA=m?cobAbs(2026,cmIdx):f26,tA=m?cobAbs(2026,cmIdx):cobAbs(2026,anioIdx),tR=m?cobAbs(2026,cmIdx):cobAbs(2026,11);
+    var H={
+      gan:function(){return hovGanMod(name,per,ganU,ganP,gan,m?', columna '+per:', suma de enero a '+meses[anioIdx].toLowerCase());},
+      gas:function(){var tab=VD_GASTOS_TAB[nn]||'';return '<div class="hv-t">Gastos de '+name+' · '+per+': '+fmtUSD(gas)+'</div><div class="kd-intro">'
+        +(tab?'Solapa <b>'+tab+'</b>, cuadro <b>GASTOS MENSUALES</b>'+(m?', fila de '+meses[cmIdx].toLowerCase():', suma de enero a '+meses[anioIdx].toLowerCase())+'. Pesos '+fmtPesos(gasP)+' pasados a dólares con la cotización del mes + dólares '+fmtUSD(gasU)+'.':'Este módulo todavía no tiene cuadro de gastos.')+'</div>';},
+      neta:function(){return '<div class="hv-t">Ganancia neta de '+name+' · '+per+'</div><table class="kpi-det-t"><tbody><tr><td class="kd-mod">Ganancia unificada</td><td class="kd-x">'+fmtUSD(gan)+'</td></tr><tr><td class="kd-mod">Menos gastos</td><td style="color:var(--rosa)">-'+fmtUSD(gas)+'</td></tr></tbody><tfoot><tr><td>NETA</td><td>'+fmtUSD(net)+'</td></tr></tfoot></table>';},
+      inv:function(){return hovInvMod(name,per,inv,m?'':' Suma de enero a '+meses[anioIdx].toLowerCase()+'.');},
+      cob:function(){return '<div class="hv-t">Resta cobrar de '+name+' · '+(m?per:'todo 2026')+'</div>'+detalleCuotasHtml([nn],m?fA:f26,tR,'pend');},
+      cobr:function(){return '<div class="hv-t">Cuotas cobradas de '+name+' · '+per+'</div>'+detalleCuotasHtml([nn],fA,tA,'');}
+    };
     var r='<div class="vd2-row">';
-    r+=vdCard({icon:'gan',title:m?'Ganancia del Mes':'Ganancia del Año',color:GOLD,main:fmtUSD(gan),mainColor:vc(gan,GOLD),
+    r+=vdCard({hov:H.gan,icon:'gan',title:m?'Ganancia del Mes':'Ganancia del Año',color:GOLD,main:fmtUSD(gan),mainColor:vc(gan,GOLD),
       pills:[pz(ganP),pu(ganU)],spark:mUnif,cur:hl});
-    r+=vdCard({icon:'gas',title:m?'Gastos del Mes':'Gastos del Año',color:ROSA,main:fmtUSD(gas),
+    r+=vdCard({hov:H.gas,icon:'gas',title:m?'Gastos del Mes':'Gastos del Año',color:ROSA,main:fmtUSD(gas),
       pills:hasG?[pz(gasP),pu(gasU)]:[],spark:hasG?gUnif:null,cur:hl,foot:gastNota});
-    r+=vdCard({icon:'neta',title:m?'Ganancia Neta del Mes':'Ganancia Neta del Año',color:GREEN,main:fmtUSD(net),mainColor:vc(net,GREEN),
+    r+=vdCard({hov:H.neta,icon:'neta',title:m?'Ganancia Neta del Mes':'Ganancia Neta del Año',color:GREEN,main:fmtUSD(net),mainColor:vc(net,GREEN),
       spark:neta,cur:hl,foot:'ganancia menos gastos'});
-    r+=vdCard({icon:'inv',title:m?'Inversión del Mes':'Inversión del Año',color:SLATE,main:fmtUSD(inv),spark:mInv,cur:hl});
-    r+=vdCard({icon:'cob',title:m?'Resta Cobrar del Mes':'Resta Cobrar del Año',color:CYAN,main:fmtUSD(cob),
+    r+=vdCard({hov:H.inv,icon:'inv',title:m?'Inversión del Mes':'Inversión del Año',color:SLATE,main:fmtUSD(inv),spark:mInv,cur:hl});
+    r+=vdCard({hov:H.cob,icon:'cob',title:m?'Resta Cobrar del Mes':'Resta Cobrar del Año',color:CYAN,main:fmtUSD(cob),
       pills:[pz(cobP),pu(cobU)],spark:mCobUnif,cur:hl,foot:m?'cuotas del mes sin tildar':'todas las cuotas de 2026 sin tildar'});
-    r+=vdCard({icon:'cobr',title:m?'Cuotas Cobradas del Mes':'Cuotas Cobradas del Año',color:GREEN,main:fmtUSD(cbr),
+    r+=vdCard({hov:H.cobr,icon:'cobr',title:m?'Cuotas Cobradas del Mes':'Cuotas Cobradas del Año',color:GREEN,main:fmtUSD(cbr),
       pills:[pz(cbrP),pu(cbrU)],spark:cbUnif,cur:hl,foot:cbrN+' cuotas tildadas'});
     return r+'</div>';
   }
@@ -6549,10 +6687,10 @@ function renderTeamDashboard(name){
   h+='<div class="vd2-row">';
   var acPills=[{k:'Año',v:fmtUSD(ganAnioU),c:GREEN},{k:'Unificada',v:fmtUSD(ganUnifVal),c:GOLD}];
   if(hasG)acPills.push({k:'Gastos',v:fmtUSD(sumGastUnif),c:ROSA});
-  h+=vdCard({icon:'acum',title:'Ganancia Acumulada',color:GOLD,main:fmtUSD(ganAcumUnifU),mainColor:vc(ganAcumUnifU,GOLD),pills:acPills,
+  h+=vdCard({hov:function(){return '<div class="hv-t">Ganancia acumulada de '+name+'</div><div class="kd-intro">'+FUENTE_GAN+', cuadro <b>Balance y Ganancias por Modulo de Negocio</b> (fila 210), bloque <b>'+name+'</b>: fila <b>Ganancia Acumulada Unificada en Dolares</b> (2025/2026/2027) = '+fmtUSD(ganAcumUnifU)+'. Año = fila Ganancia Actual 2026 y 2027 ('+fmtUSD(ganAnioU)+'); Unificada = fila Ganancia Unificada en Dolares ('+fmtUSD(ganUnifVal)+').'+(hasG?' Gastos del año de la solapa '+(VD_GASTOS_TAB[nn]||'')+': '+fmtUSD(sumGastUnif)+'.':'')+'</div>';},icon:'acum',title:'Ganancia Acumulada',color:GOLD,main:fmtUSD(ganAcumUnifU),mainColor:vc(ganAcumUnifU,GOLD),pills:acPills,
     foot:hasG?('neta de gastos: '+fmtUSD(ganAcumUnifU-sumGastUnif)):null});
   var recPct=totInv>0&&recuperoU>0?recuperoU/totInv*100:0;
-  h+=vdCard({icon:'rec',title:'Recupero de Inversión',color:PURP,main:fmtUSD(recuperoU),mainColor:vc(recuperoU,PURP),
+  h+=vdCard({hov:function(){return hovRecMod(name,recuperoU)+'<div class="kd-intro">Invertido: suma de la inversión de cada mes ('+fmtUSD(totInv)+'), '+invFuente(nn)+'.</div>';},icon:'rec',title:'Recupero de Inversión',color:PURP,main:fmtUSD(recuperoU),mainColor:vc(recuperoU,PURP),
     pills:[{k:'Invertido',v:fmtUSD(totInv),c:SLATE}],bar:{pct:recPct,label:Math.round(recPct)+'% de lo invertido ya recuperado'}});
   // RESTA COBRAR ACUMULADO (antes "Cuotas Pendientes", que copiaba una celda de DASHBOARD MARTIN
   // sin comision ni partes de socios): mismo calculo que la home y que el cuadro mes a mes =
@@ -6560,8 +6698,9 @@ function renderTeamDashboard(name){
   var ra=cobradasPorModulo(0,COB_MESES-1,'pend')[nn]||{pesos:0,usd:0,unif:0};
   var ra25=(cobradasPorModulo(0,cobAbs(2026,0)-1,'pend')[nn]||{unif:0}).unif;
   var ra27=(cobradasPorModulo(cobAbs(2027,0),COB_MESES-1,'pend')[nn]||{unif:0}).unif;
-  h+=vdCard({icon:'pend',title:'Resta Cobrar Acumulado',color:CYAN,main:fmtUSD(ra.unif),
-    pills:[pz(ra.pesos),pu(ra.usd),{k:'Caja',v:fmtUSD(cajaU),c:GOLD}],
+  h+=vdCard({hov:function(){return '<div class="hv-t">Resta cobrar acumulado de '+name+' (agosto 2025 a diciembre 2027)</div>'+detalleCuotasHtml([nn],0,COB_MESES-1,'pend')
+      +(bR.caja>=0?'<div class="kd-intro">Caja: '+FUENTE_GAN+', bloque '+name+', fila Caja Actual.</div>':'');},icon:'pend',title:'Resta Cobrar Acumulado',color:CYAN,main:fmtUSD(ra.unif),
+    pills:[pz(ra.pesos),pu(ra.usd)].concat(bR.caja>=0?[{k:'Caja',v:fmtUSD(cajaU),c:GOLD}]:[]),
     foot:(ra25>=0.5?'2025 vencidas '+fmtUSD(ra25)+' + ':'')+'2026 '+fmtUSD(totCobUnif)+' + 2027 '+fmtUSD(ra27)});
   h+='</div>';
   // 4) Detalle mensual: grafico + tabla
@@ -6798,7 +6937,8 @@ function renderResumenRange(containerId,mode){
     var cid=containerId+'_vc_'+ci;
     var colHtml='<div id="'+cid+'" data-expanded="0" style="flex:1;min-width:95px;display:flex;flex-direction:column;gap:4px;cursor:pointer;transition:all .3s" onclick="toggleVendorCard(\''+cid+'\')">';
     // Ganancia card
-    colHtml+='<div style="background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:10px 8px;text-align:center">';
+    var _perR=isYear?('enero a '+MESES_LARGOS[Math.min(endMonth,11)].toLowerCase()+' '+YR):'acumulado';
+    colHtml+='<div'+hovAttr((function(cc,u,pe,ug){return function(){return hovGanMod(cc.name,_perR,u,pe,ug,isYear?', suma de los meses del período':', total acumulado');};})(c,c.usd,c.pesos||0,ugv))+' style="background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:10px 8px;text-align:center">';
     colHtml+='<div class="vc-icon" style="font-size:16px;margin-bottom:5px">'+c.icon+'</div>';
     colHtml+='<div class="vc-name" style="font-size:11px;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:.3px;margin-bottom:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="'+c.name+'">'+c.name+'</div>';
     colHtml+='<div class="vc-label" style="display:none;font-size:10px;color:var(--text3);margin-bottom:2px">Ganancia USD</div>';
@@ -6809,7 +6949,7 @@ function renderResumenRange(containerId,mode){
     colHtml+='<div class="vc-uni" style="font-family:\'IBM Plex Mono\',monospace;font-size:13px;font-weight:700;color:var(--gold);line-height:1.4;margin-top:3px">'+fmtUSD(ugv)+'</div>';
     colHtml+='</div>';
     // Inversión card
-    colHtml+='<div style="background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:7px 8px;text-align:center">';
+    colHtml+='<div'+hovAttr((function(nm,v){return function(){return hovInvMod(nm,_perR,v,' Suma de los meses del período.');};})(c.name,invVal))+' style="background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:7px 8px;text-align:center">';
     colHtml+='<div class="vc-label-inv" style="font-size:10px;font-weight:700;color:#cbd5e1;text-transform:uppercase;letter-spacing:.3px;margin-bottom:2px">'+miniIco('inv')+'Inversión</div>';
     colHtml+='<div class="vc-inv" style="font-family:\'IBM Plex Mono\',monospace;font-size:12px;font-weight:700;color:#cbd5e1;line-height:1.3">'+(invVal?fmtUSD(invVal):'U$D 0')+'</div>';
     colHtml+='</div>';
@@ -6821,7 +6961,7 @@ function renderResumenRange(containerId,mode){
     // Balance de Inversión card
     var balColor=balVal>=0?'var(--purple)':'var(--red)';
     var balLabel=window._balanceLabel||'Balance de Inversión';
-    colHtml+='<div style="background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:6px 6px;text-align:center">';
+    colHtml+='<div'+hovAttr((function(nm,v,l){return function(){return hovRecMod(nm,v,l);};})(c.name,balVal,balLabel))+' style="background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:6px 6px;text-align:center">';
     colHtml+='<div style="font-size:9px;font-weight:700;color:var(--purple);text-transform:uppercase;letter-spacing:.3px;margin-bottom:2px">'+miniIco('rec')+balLabel+'</div>';
     colHtml+='<div class="vc-bal" style="font-family:\'IBM Plex Mono\',monospace;font-size:11px;font-weight:700;color:'+balColor+';line-height:1.3">'+fmtUSD(balVal)+'</div>';
     colHtml+='</div>';

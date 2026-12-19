@@ -4728,8 +4728,14 @@ function toggleCompactRankingLayout(){
 // se abren o cierran con clic en el titulo.
 var PLEG_EXTRA={acumBody:['yearToggleAcum']};
 var PLEG_TITULO={histBody:'secResumenHistorico',acumBody:'secAcumuladoAnual',modBody:'secModulos'};
-function setPlegable(id,abrir){
+// Lo que el cliente deja abierto o cerrado se recuerda en este navegador: al refrescar la
+// pagina cada seccion vuelve a quedar como estaba.
+var PLEG_KEY='dashPlegables_v1';
+function plegLeer(){try{return JSON.parse(localStorage.getItem(PLEG_KEY)||'{}')||{};}catch(e){return {};}}
+function plegGuardar(id,abierto){try{var m=plegLeer();m[id]=!!abierto;localStorage.setItem(PLEG_KEY,JSON.stringify(m));}catch(e){}}
+function setPlegable(id,abrir,noGuardar){
   var b=document.getElementById(id);if(!b)return;
+  if(!noGuardar)plegGuardar(id,abrir);
   b.classList.toggle('plegado',!abrir);
   (PLEG_EXTRA[id]||[]).forEach(function(x){var e=document.getElementById(x);if(e)e.classList.toggle('plegado',!abrir);});
   var t=document.getElementById(PLEG_TITULO[id]);if(t)t.setAttribute('data-open',abrir?'1':'0');
@@ -4776,11 +4782,12 @@ function armarSeccionesPlegables(){
     plegar(t,cuerpo,extras,[head]);
   });
   // Resumen General Año 2027 arranca abierto (el 2026 queda cerrado como el resto).
-  var t27=document.getElementById('secResumenAnio27');if(t27&&t27.getAttribute('data-plegwrap'))setPlegable(t27.getAttribute('data-plegwrap'),true);
+  var t27=document.getElementById('secResumenAnio27');if(t27&&t27.getAttribute('data-plegwrap'))setPlegable(t27.getAttribute('data-plegwrap'),true,true);
   // Control de Cuotas a Cobrar: el titulo esta adentro del recuadro.
   var cv=document.getElementById('secVentaDolares');
   if(cv){var tt=cv.querySelector('.panel-area-title');
     if(tt&&!tt.querySelector('.sec-ic')){var ic=document.createElement('img');ic.className='sec-ic';ic.alt='';ic.src='ic/clip.png';tt.insertBefore(ic,tt.firstChild);}
+    if(tt&&!tt.id)tt.id='secControlCuotasT';
     if(tt){var cu=[].slice.call(cv.children).filter(function(c){return c!==tt;});var ps=document.getElementById('panelSections');
       plegar(tt,cu,ps?[ps]:[],[cv]);}}
   // Ingreso de Capital vs Gastos e Inversiones: idem.
@@ -4790,7 +4797,12 @@ function armarSeccionesPlegables(){
   // Grafico "Ingresos y Gastos Mensuales" (suelto, sin seccion propia).
   var gi=document.getElementById('secGraficosIngresos');
   if(gi){var card=gi.querySelector('.chart-card');var t3=card&&card.querySelector('.chart-title');
+    if(t3&&!t3.id)t3.id='secGraficosIngresosT';
     if(t3){var cu3=[].slice.call(card.children).filter(function(c){return c!==t3;});plegar(t3,cu3,[],[gi]);}}
+  // Estado guardado de la ultima visita (abiertas / cerradas), para todas las secciones,
+  // incluidas las que ya eran plegables (Acumulado, Acumulado Anual Neto, Modulos).
+  var guardado=plegLeer();
+  Object.keys(guardado).forEach(function(wid){if(document.getElementById(wid)&&PLEG_TITULO[wid])setPlegable(wid,guardado[wid],true);});
   // Links del menu lateral: si llevan a una seccion cerrada, la abren.
   [].slice.call(document.querySelectorAll('a[onclick*="scrollIntoView"]')).forEach(function(a){
     var m=String(a.getAttribute('onclick')).match(/getElementById\('([^']+)'\)\.scrollIntoView/);if(!m)return;

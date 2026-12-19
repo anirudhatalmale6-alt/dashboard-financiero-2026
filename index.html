@@ -2381,6 +2381,8 @@ async function loadAllData(){
       // solapa: columna INV UNIF USD, primer bloque de meses = 2026, segundo = 2027,
       // dividido 2 como hace la planilla (la parte de Martin en la sociedad).
       try{await cargarInvSociedad('OSITO S.R.L.','osito s.r.l',0.5);}catch(e){console.log('Inv OSITO:',e);}
+      // MELY: a su inversion se le suman sus gastos mensuales (pedido del cliente).
+      try{await sumarGastosMelyAInversion();}catch(e){console.log('Inv MELY + gastos:',e);}
       try{renderIngresosTotales();}catch(e){}
     }catch(e){window._invError=e.message||String(e);}
     // Fetch monthly data from "Cronograma de Inversiones": row 151 (gastos a pagar) and row 189 (compromisos a pagar), cols R-AC = Jan-Dec 2026
@@ -5697,8 +5699,10 @@ function hovGastosMod(el){
     +'<div class="kd-intro"><b>Gastos ('+g+')</b>: '+(tab?'solapa <b>'+tab+'</b>, cuadro <b>GASTOS MENSUALES</b>, fila del mes. Los pesos se pasan a dólares con la cotización del mes.':'este módulo no tiene cuadro de gastos.')+'</div>'
     +'<div class="kd-intro"><b>Ganancia neta ('+n+')</b> = ganancia unificada del mes ('+fmtUSD(uni)+') menos los gastos.</div>';
 }
-function hovInvMod(name,per,val,parte){
-  return '<div class="hv-t">Inversión de '+name+' · '+per+': '+fmtUSD(val)+'</div><div class="kd-intro">'+invFuente(String(name).trim().toLowerCase().replace(/\.+$/,''))+'.'+(parte||'')+'</div>'
+function hovInvMod(name,per,val,parte,rg){
+  var k=String(name).trim().toLowerCase().replace(/\.+$/,'');
+  var det=(k==='mely'&&rg)?invMelyDetalle(rg.y,rg.from,rg.to):'';
+  return '<div class="hv-t">Inversión de '+name+' · '+per+': '+fmtUSD(val)+'</div><div class="kd-intro">'+invFuente(k)+'.'+(parte||'')+'</div>'+det
     +'<div class="kd-intro">Va en dólares unificados: lo invertido en pesos pasado a dólares con la cotización del mes, más lo invertido en dólares.</div>';
 }
 function hovRecMod(name,val,lbl){
@@ -5732,7 +5736,7 @@ function invFuente(key){
   if(k==='creditos')return 'Planilla Admin · solapa PANEL DE CONTROL CREDITOS, columna INV UNIF USD';
   if(k==='linea 314')return 'Planilla Linea 314 · solapa PANEL DE CONTROL, columna INV UNIF USD';
   if(k==='osito s.r.l')return 'Planilla Admin · solapa OSITO S.R.L., columna INV UNIF USD ÷ 2 (parte de Martin)';
-  if(k==='mely')return 'Planilla Admin · solapa MELY, cuadro INGRESOS MARTIN 2026 (fila 55), columna INV UNIF USD = INVERSIÓN $ ÷ cotización + INVERSIÓN USD (llega a DASHBOARD MARTIN fila 339)';
+  if(k==='mely')return 'Planilla Admin · solapa MELY, cuadro INGRESOS MARTIN 2026 (fila 55), columna INV UNIF USD = INVERSIÓN $ ÷ cotización + INVERSIÓN USD (llega a DASHBOARD MARTIN fila 339), <b>más los gastos de Mely del mes</b> (solapa MELY, cuadro GASTOS MENSUALES, pasados a dólares)';
   return 'Planilla Admin · DASHBOARD MARTIN, cuadro Inversiones Mensuales de cada Vendedor';
 }
 function lineasItems(items){
@@ -5958,7 +5962,7 @@ function renderModuleKPIs(){
       +'<button type="button" onclick="event.stopPropagation();showTeamDash(\''+String(c.name).replace(/'/g,"\\'")+'\')" style="margin-top:7px;background:transparent;border:1px solid var(--border);border-radius:6px;color:var(--gold);font-size:9px;font-weight:700;letter-spacing:.4px;padding:3px 8px;cursor:pointer">VER DASHBOARD ›</button>';
     colHtml+='</div>';
     // Investment card below
-    colHtml+='<div'+hovAttr((function(nm,v){return function(){return hovInvMod(nm,_perMes,v);};})(c.name,invVal))+' style="background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:7px 8px;text-align:center">';
+    colHtml+='<div'+hovAttr((function(nm,v){return function(){return hovInvMod(nm,_perMes,v,'',{y:yy,from:mm,to:mm});};})(c.name,invVal))+' style="background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:7px 8px;text-align:center">';
     colHtml+='<div class="vc-label-inv" style="font-size:10px;font-weight:700;color:#cbd5e1;text-transform:uppercase;letter-spacing:.3px;margin-bottom:2px">'+miniIco('inv')+'Inversión Mes</div>';
     colHtml+='<div class="vc-inv" style="font-family:\'IBM Plex Mono\',monospace;font-size:12px;font-weight:700;color:#cbd5e1;line-height:1.3">'+(invVal?fmtUSD(invVal):'U$D 0')+'</div>';
     colHtml+='</div>';
@@ -6421,6 +6425,43 @@ function cargarInvSociedad(tab,key,factor){
     window._vendorInvestments27[key]=y27;
   });
 }
+// Inversion de MELY = inversion de la planilla (solapa MELY, INV UNIF USD) + gastos de Mely del
+// mes (solapa MELY, cuadro GASTOS MENSUALES), pasados a dolares con la cotizacion del mes.
+async function sumarGastosMelyAInversion(){
+  var I26=window._vendorInvestments||{},I27=window._vendorInvestments27||{};
+  if(I26._melyG)return;
+  await cargarGastosVendedor('mely');
+  var GS=window._vendorGastos&&window._vendorGastos.mely;if(!GS||!GS.found)return;
+  var rates=cobRates();
+  function pad(a){a=(a||[]).slice();while(a.length<12)a.push(0);return a;}
+  var b26=pad(I26.mely),b27=pad(I27.mely),g26=[],g27=[],r26=[],r27=[];
+  for(var mi=0;mi<12;mi++){
+    var a6=cobAbs(2026,mi),a7=cobAbs(2027,mi);
+    r26.push(rates[a6]||0);r27.push(rates[a7]||0);
+    g26.push((GS.usd[mi]||0)+(rates[a6]?(GS.pesos[mi]||0)/rates[a6]:0));
+    g27.push((GS.usd[12+mi]||0)+(rates[a7]?(GS.pesos[12+mi]||0)/rates[a7]:0));
+  }
+  I26.mely=b26.map(function(v,i){return v+g26[i];});
+  I27.mely=b27.map(function(v,i){return v+g27[i];});
+  I26._melyG=true;
+  Object.defineProperty(I26,'_melyG',{enumerable:false});
+  window._invMely={base:{2026:b26,2027:b27},gas:{2026:g26,2027:g27},rate:{2026:r26,2027:r27},
+    gp:{2026:GS.pesos.slice(0,12),2027:GS.pesos.slice(12,24)},gu:{2026:GS.usd.slice(0,12),2027:GS.usd.slice(12,24)}};
+}
+// Detalle de la inversion de MELY de un rango de meses: planilla + gastos.
+function invMelyDetalle(y,from,to){
+  var M=window._invMely;if(!M)return '';
+  var rows='',tb=0,tg=0;
+  for(var mi=from;mi<=to;mi++){
+    var b=M.base[y][mi]||0,g=M.gas[y][mi]||0;if(!b&&!g)continue;tb+=b;tg+=g;
+    var gtxt=(M.gp[y][mi]?fmtPesos(M.gp[y][mi])+' ÷ '+Math.round(M.rate[y][mi]||0).toLocaleString('es-AR'):'')+(M.gu[y][mi]?(M.gp[y][mi]?' + ':'')+fmtUSD(M.gu[y][mi]):'');
+    rows+='<tr><td class="kd-mod">'+MESES_LARGOS[mi]+' '+y+'</td><td>'+fmtUSD(b)+'</td><td class="kd-src">'+(gtxt||'—')+' = '+fmtUSD(g)+'</td><td class="kd-x">'+fmtUSD(b+g)+'</td></tr>';
+  }
+  if(!rows)return '';
+  return '<table class="kpi-det-t"><thead><tr><th class="kd-l">Mes</th><th>Inversión planilla</th><th class="kd-l">+ Gastos de Mely</th><th>Total</th></tr></thead><tbody>'+rows+'</tbody>'
+    +'<tfoot><tr><td>TOTAL</td><td>'+fmtUSD(tb)+'</td><td>'+fmtUSD(tg)+'</td><td>'+fmtUSD(tb+tg)+'</td></tr></tfoot></table>'
+    +'<div class="kd-nota">Inversión planilla: solapa MELY, cuadro INGRESOS MARTIN 2026, columna INV UNIF USD (COSTO de los créditos del mes ÷ cotización + inversión en dólares). Gastos de Mely: solapa MELY, cuadro GASTOS MENSUALES, pasados a dólares con la cotización del mes.</div>';
+}
 function cargarGastosVendedor(key){
   var tab=VD_GASTOS_TAB[key];
   var z=function(){var a=[];for(var i=0;i<24;i++)a.push(0);return a;};
@@ -6638,7 +6679,7 @@ function renderTeamDashboard(name){
       gas:function(){var tab=VD_GASTOS_TAB[nn]||'';return '<div class="hv-t">Gastos de '+name+' · '+per+': '+fmtUSD(gas)+'</div><div class="kd-intro">'
         +(tab?'Solapa <b>'+tab+'</b>, cuadro <b>GASTOS MENSUALES</b>'+(m?', fila de '+meses[cmIdx].toLowerCase():', suma de enero a '+meses[anioIdx].toLowerCase())+'. Pesos '+fmtPesos(gasP)+' pasados a dólares con la cotización del mes + dólares '+fmtUSD(gasU)+'.':'Este módulo todavía no tiene cuadro de gastos.')+'</div>';},
       neta:function(){return '<div class="hv-t">Ganancia neta de '+name+' · '+per+'</div><table class="kpi-det-t"><tbody><tr><td class="kd-mod">Ganancia unificada</td><td class="kd-x">'+fmtUSD(gan)+'</td></tr><tr><td class="kd-mod">Menos gastos</td><td style="color:var(--rosa)">-'+fmtUSD(gas)+'</td></tr></tbody><tfoot><tr><td>NETA</td><td>'+fmtUSD(net)+'</td></tr></tfoot></table>';},
-      inv:function(){return hovInvMod(name,per,inv,m?'':' Suma de enero a '+meses[anioIdx].toLowerCase()+'.');},
+      inv:function(){return hovInvMod(name,per,inv,m?'':' Suma de enero a '+meses[anioIdx].toLowerCase()+'.',{y:2026,from:m?cmIdx:0,to:m?cmIdx:anioIdx});},
       cob:function(){return '<div class="hv-t">Resta cobrar de '+name+' · '+(m?per:'todo 2026')+'</div>'+detalleCuotasHtml([nn],m?fA:f26,tR,'pend');},
       cobr:function(){return '<div class="hv-t">Cuotas cobradas de '+name+' · '+per+'</div>'+detalleCuotasHtml([nn],fA,tA,'');}
     };
@@ -6949,7 +6990,7 @@ function renderResumenRange(containerId,mode){
     colHtml+='<div class="vc-uni" style="font-family:\'IBM Plex Mono\',monospace;font-size:13px;font-weight:700;color:var(--gold);line-height:1.4;margin-top:3px">'+fmtUSD(ugv)+'</div>';
     colHtml+='</div>';
     // Inversión card
-    colHtml+='<div'+hovAttr((function(nm,v){return function(){return hovInvMod(nm,_perR,v,' Suma de los meses del período.');};})(c.name,invVal))+' style="background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:7px 8px;text-align:center">';
+    colHtml+='<div'+hovAttr((function(nm,v){return function(){return hovInvMod(nm,_perR,v,' Suma de los meses del período.',{y:(mode==='anio27'?2027:2026),from:0,to:invTo});};})(c.name,invVal))+' style="background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:7px 8px;text-align:center">';
     colHtml+='<div class="vc-label-inv" style="font-size:10px;font-weight:700;color:#cbd5e1;text-transform:uppercase;letter-spacing:.3px;margin-bottom:2px">'+miniIco('inv')+'Inversión</div>';
     colHtml+='<div class="vc-inv" style="font-family:\'IBM Plex Mono\',monospace;font-size:12px;font-weight:700;color:#cbd5e1;line-height:1.3">'+(invVal?fmtUSD(invVal):'U$D 0')+'</div>';
     colHtml+='</div>';
